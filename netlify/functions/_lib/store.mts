@@ -51,6 +51,7 @@ export interface BillRecord {
   splitMode: "equal" | "custom";
   dueDate: string;
   notes: string;
+  instapayUrl?: string;
   createdAt: string;
   shares: Record<string, BillShare>;
 }
@@ -97,6 +98,105 @@ const STORE_NAME = "baytbills-data";
 
 export function dataStore() {
   return getStore({ name: STORE_NAME, consistency: "strong" });
+}
+
+export function normalizeGroupId(raw?: string | null): string {
+  const cleaned = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 32);
+  if (!cleaned || cleaned === "default") return "default";
+  return cleaned;
+}
+
+export function isValidCustomGroupId(id: string): boolean {
+  return id !== "default" && /^[a-z0-9][a-z0-9-]{2,31}$/.test(id);
+}
+
+function gKey(groupId: string, key: string): string {
+  const g = normalizeGroupId(groupId);
+  return g === "default" ? key : `g/${g}/${key}`;
+}
+
+export async function groupExists(groupId: string): Promise<boolean> {
+  const g = normalizeGroupId(groupId);
+  if (g === "default") return true;
+  const cfg = (await dataStore().get(gKey(g, "meta/config"), { type: "json" })) as BuildingConfig | null;
+  return Boolean(cfg && cfg.ownerPinHash);
+}
+
+export async function createGroup(params: {
+  groupId: string;
+  buildingNameEn: string;
+  buildingNameAr: string;
+  ownerPin: string;
+  currencyEn?: string;
+  currencyAr?: string;
+  instapayUrl?: string;
+  apartmentCount?: number;
+}): Promise<{ config: BuildingConfig; units: UnitRecord[] }> {
+  const g = normalizeGroupId(params.groupId);
+  const { salt, hash } = hashPin(params.ownerPin);
+  const nameEn = String(params.buildingNameEn || "").trim().slice(0, 80) || "Building Bills";
+  const nameAr = String(params.buildingNameAr || "").trim().slice(0, 80) || nameEn;
+  const curEn = String(params.currencyEn || "EGP").trim().slice(0, 12) || "EGP";
+  const curAr = String(params.currencyAr || "ج.م").trim().slice(0, 12) || "ج.م";
+  const ipUrl = String(params.instapayUrl || "").trim().slice(0, 240);
+
+  const cfg: BuildingConfig = {
+    buildingNameEn: nameEn,
+    buildingNameAr: nameAr,
+    currencyEn: curEn,
+    currencyAr: curAr,
+    paymentInfoEn: ipUrl ? `InstaPay: ${ipUrl} • Or cash to owner` : "Pay cash or transfer to building owner",
+    paymentInfoAr: ipUrl ? `إنستاباي: ${ipUrl} • أو نقداً لمالك العمارة` : "الدفع نقداً أو تحويل لمالك العمارة",
+    instapayUrl: ipUrl,
+    appIcon: "",
+    ownerPinSalt: salt,
+    ownerPinHash: hash,
+    mustChangePin: false,
+  };
+
+  const count = Math.min(50, Math.max(1, Math.round(Number(params.apartmentCount) || 4)));
+  const units: UnitRecord[] = [];
+  for (let i = 1; i <= count; i++) {
+    units.push({
+      id: `u${i}`,
+      aptNumber: String(i),
+      floor: String(Math.ceil(i / 2)),
+      name: i === 1 ? "Owner / Admin" : "",
+      phone: "",
+      photo: "",
+      active: true,
+      depositBalance: 0,
+      depositNote: "",
+    });
+  }
+
+  const alerts: AlertRecord[] = [
+    {
+      id: "a-welcome",
+      type: "announcement",
+      title: `Welcome to ${nameEn} / أهلاً بكم في ${nameAr}`,
+      body: "Select your apartment or unit and tap Enable Notifications to receive instant bill alerts.",
+      targetType: "all",
+      targetUnitIds: [],
+      createdAt: new Date().toISOString(),
+    },
+  ];
+
+  const store = dataStore();
+  await Promise.all([
+    store.setJSON(gKey(g, "meta/config"), cfg),
+    store.setJSON(gKey(g, "meta/units"), units),
+    store.setJSON(gKey(g, "meta/bills"), []),
+    store.setJSON(gKey(g, "meta/alerts"), alerts),
+  ]);
+
+  return { config: cfg, units };
 }
 
 export function round2(n: unknown): number {
@@ -154,6 +254,7 @@ export function normalizeBill(b: BillRecord): BillRecord {
   return {
     ...b,
     totalAmount: round2(b.totalAmount),
+    instapayUrl: typeof b.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : "",
     shares,
   };
 }
@@ -205,61 +306,65 @@ function defaultAlerts(): AlertRecord[] {
   ];
 }
 
-export async function getConfig(): Promise<BuildingConfig> {
+export async function getConfig(groupId = "default"): Promise<BuildingConfig> {
+  const g = normalizeGroupId(groupId);
   const store = dataStore();
-  let cfg = (await store.get("meta/config", { type: "json" })) as BuildingConfig | null;
+  let cfg = (await store.get(gKey(g, "meta/config"), { type: "json" })) as BuildingConfig | null;
   if (!cfg) {
     cfg = defaultConfig();
-    await store.setJSON("meta/config", cfg);
+    await store.setJSON(gKey(g, "meta/config"), cfg);
   }
   return cfg;
 }
 
-export async function saveConfig(cfg: BuildingConfig): Promise<void> {
-  await dataStore().setJSON("meta/config", cfg);
+export async function saveConfig(cfg: BuildingConfig, groupId = "default"): Promise<void> {
+  await dataStore().setJSON(gKey(groupId, "meta/config"), cfg);
 }
 
-export async function getUnits(): Promise<UnitRecord[]> {
+export async function getUnits(groupId = "default"): Promise<UnitRecord[]> {
+  const g = normalizeGroupId(groupId);
   const store = dataStore();
-  let units = (await store.get("meta/units", { type: "json" })) as UnitRecord[] | null;
+  let units = (await store.get(gKey(g, "meta/units"), { type: "json" })) as UnitRecord[] | null;
   if (!units) {
     units = defaultUnits();
-    await store.setJSON("meta/units", units);
+    await store.setJSON(gKey(g, "meta/units"), units);
   }
   return units.map((u) => normalizeUnit(u));
 }
 
-export async function saveUnits(units: UnitRecord[]): Promise<void> {
-  await dataStore().setJSON("meta/units", units.map((u) => normalizeUnit(u)));
+export async function saveUnits(units: UnitRecord[], groupId = "default"): Promise<void> {
+  await dataStore().setJSON(gKey(groupId, "meta/units"), units.map((u) => normalizeUnit(u)));
 }
 
-export async function getBills(): Promise<BillRecord[]> {
+export async function getBills(groupId = "default"): Promise<BillRecord[]> {
+  const g = normalizeGroupId(groupId);
   const store = dataStore();
-  let bills = (await store.get("meta/bills", { type: "json" })) as BillRecord[] | null;
+  let bills = (await store.get(gKey(g, "meta/bills"), { type: "json" })) as BillRecord[] | null;
   if (!bills) {
     bills = defaultBills();
-    await store.setJSON("meta/bills", bills);
+    await store.setJSON(gKey(g, "meta/bills"), bills);
   }
   return bills.map((b) => normalizeBill(b));
 }
 
-export async function saveBills(bills: BillRecord[]): Promise<void> {
-  await dataStore().setJSON("meta/bills", bills.map((b) => normalizeBill(b)));
+export async function saveBills(bills: BillRecord[], groupId = "default"): Promise<void> {
+  await dataStore().setJSON(gKey(groupId, "meta/bills"), bills.map((b) => normalizeBill(b)));
 }
 
-export async function getAlerts(): Promise<AlertRecord[]> {
+export async function getAlerts(groupId = "default"): Promise<AlertRecord[]> {
+  const g = normalizeGroupId(groupId);
   const store = dataStore();
-  let alerts = (await store.get("meta/alerts", { type: "json" })) as AlertRecord[] | null;
+  let alerts = (await store.get(gKey(g, "meta/alerts"), { type: "json" })) as AlertRecord[] | null;
   if (!alerts) {
     alerts = defaultAlerts();
-    await store.setJSON("meta/alerts", alerts);
+    await store.setJSON(gKey(g, "meta/alerts"), alerts);
   }
   return alerts;
 }
 
-export async function saveAlerts(alerts: AlertRecord[]): Promise<void> {
+export async function saveAlerts(alerts: AlertRecord[], groupId = "default"): Promise<void> {
   const trimmed = alerts.slice(0, 100);
-  await dataStore().setJSON("meta/alerts", trimmed);
+  await dataStore().setJSON(gKey(groupId, "meta/alerts"), trimmed);
 }
 
 export async function getTokenSecret(): Promise<string> {
@@ -275,12 +380,15 @@ export async function getTokenSecret(): Promise<string> {
   return secret;
 }
 
-export function subKeyForEndpoint(endpoint: string): string {
-  return `sub/${sha256Hex(endpoint)}`;
+export function subKeyForEndpoint(endpoint: string, groupId = "default"): string {
+  return gKey(groupId, `sub/${sha256Hex(endpoint)}`);
 }
 
-export async function upsertSubscription(sub: Omit<StoredSubscription, "key" | "updatedAt">): Promise<StoredSubscription> {
-  const key = subKeyForEndpoint(sub.endpoint);
+export async function upsertSubscription(
+  sub: Omit<StoredSubscription, "key" | "updatedAt">,
+  groupId = "default"
+): Promise<StoredSubscription> {
+  const key = subKeyForEndpoint(sub.endpoint, groupId);
   const record: StoredSubscription = {
     ...sub,
     key,
@@ -290,17 +398,17 @@ export async function upsertSubscription(sub: Omit<StoredSubscription, "key" | "
   return record;
 }
 
-export async function deleteSubscriptionByEndpoint(endpoint: string): Promise<void> {
-  await dataStore().delete(subKeyForEndpoint(endpoint));
+export async function deleteSubscriptionByEndpoint(endpoint: string, groupId = "default"): Promise<void> {
+  await dataStore().delete(subKeyForEndpoint(endpoint, groupId));
 }
 
 export async function deleteSubscriptionByKey(key: string): Promise<void> {
   await dataStore().delete(key);
 }
 
-export async function listAllSubscriptions(): Promise<StoredSubscription[]> {
+export async function listAllSubscriptions(groupId = "default"): Promise<StoredSubscription[]> {
   const store = dataStore();
-  const { blobs } = await store.list({ prefix: "sub/" });
+  const { blobs } = await store.list({ prefix: gKey(groupId, "sub/") });
   const results = await Promise.all(
     blobs.map(async (b) => {
       try {
@@ -314,7 +422,8 @@ export async function listAllSubscriptions(): Promise<StoredSubscription[]> {
   return results.filter((x): x is StoredSubscription => Boolean(x && x.endpoint && x.keys));
 }
 
-export function sanitizeConfig(cfg: BuildingConfig) {
+export function sanitizeConfig(cfg: BuildingConfig, groupId = "default") {
+  const g = normalizeGroupId(groupId);
   return {
     buildingNameEn: cfg.buildingNameEn,
     buildingNameAr: cfg.buildingNameAr,
@@ -322,7 +431,7 @@ export function sanitizeConfig(cfg: BuildingConfig) {
     currencyAr: cfg.currencyAr,
     paymentInfoEn: cfg.paymentInfoEn,
     paymentInfoAr: cfg.paymentInfoAr,
-    instapayUrl: typeof cfg.instapayUrl === "string" ? cfg.instapayUrl : DEFAULT_INSTAPAY_URL,
+    instapayUrl: typeof cfg.instapayUrl === "string" ? cfg.instapayUrl : (g === "default" ? DEFAULT_INSTAPAY_URL : ""),
     appIcon: typeof cfg.appIcon === "string" ? cfg.appIcon : "",
     mustChangePin: cfg.mustChangePin,
   };

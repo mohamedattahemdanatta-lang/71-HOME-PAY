@@ -1,5 +1,5 @@
 /* 71 HOME — Offline-First iOS/Android PWA Service Worker with Web Push */
-const CACHE_NAME = "71home-pwa-v3-7";
+const CACHE_NAME = "71home-pwa-v3-9";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -76,7 +76,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   let data = {
-    title: "71 HOME • عمارة 71",
+    title: "Building Bills",
     body: "You have a new building bill or payment alert.",
     url: "./#alerts",
     tag: "home71-alert",

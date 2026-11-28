@@ -6,6 +6,7 @@ import {
   type AlertRecord,
   type BillRecord,
   type BillShare,
+  createGroup,
   deleteSubscriptionByEndpoint,
   deriveShareStatus,
   getAlerts,
@@ -13,8 +14,11 @@ import {
   getConfig,
   getTokenSecret,
   getUnits,
+  groupExists,
+  isValidCustomGroupId,
   listAllSubscriptions,
   normalizeBill,
+  normalizeGroupId,
   round2,
   sanitizeConfig,
   saveAlerts,
@@ -70,8 +74,71 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     return jsonRes({ ok: true, service: "baytbills", ts: new Date().toISOString() });
   }
 
+  // POST /api/groups/create (Public: create a brand-new isolated building/group)
+  if (method === "POST" && path === "/api/groups/create") {
+    const body = await readJson<{
+      groupCode?: string;
+      buildingNameEn?: string;
+      buildingNameAr?: string;
+      ownerPin?: string;
+      currencyEn?: string;
+      currencyAr?: string;
+      instapayUrl?: string;
+      apartmentCount?: number;
+    }>(req);
+
+    const buildingNameEn = String(body?.buildingNameEn || "").trim();
+    const buildingNameAr = String(body?.buildingNameAr || "").trim();
+    const ownerPin = String(body?.ownerPin || "").trim();
+    if (!buildingNameEn) return errRes("Building / Group name is required", 400);
+    if (ownerPin.length < 4 || ownerPin.length > 16) {
+      return errRes("Owner PIN must be 4 to 16 characters", 400);
+    }
+
+    let groupId = "";
+    const rawCode = String(body?.groupCode || "").trim();
+    if (rawCode) {
+      groupId = normalizeGroupId(rawCode);
+      if (!isValidCustomGroupId(groupId)) {
+        return errRes("Group code must be 3-32 English letters, numbers, or dashes (not 'default')", 400);
+      }
+    } else {
+      groupId = `g-${randomUUID().slice(0, 6)}`;
+    }
+
+    if (await groupExists(groupId)) {
+      return errRes("This group code is already taken — choose another code", 409);
+    }
+
+    await createGroup({
+      groupId,
+      buildingNameEn,
+      buildingNameAr: buildingNameAr || buildingNameEn,
+      ownerPin,
+      currencyEn: body?.currencyEn,
+      currencyAr: body?.currencyAr,
+      instapayUrl: body?.instapayUrl,
+      apartmentCount: body?.apartmentCount,
+    });
+
+    const tokenSecret = await getTokenSecret();
+    const token = createOwnerToken(tokenSecret, groupId);
+    return jsonRes({
+      ok: true,
+      groupId,
+      token,
+      sharePath: `/?g=${groupId}`,
+    });
+  }
+
+  const groupId = normalizeGroupId(url.searchParams.get("g") || req.headers.get("x-group-id"));
+  const groupUrlPrefix = groupId === "default" ? "./" : `./?g=${encodeURIComponent(groupId)}`;
+
   if (method === "GET" && path === "/api/app-icon") {
-    const cfg = await getConfig();
+    if (groupId !== "default" && !(await groupExists(groupId))) {
+      return new Response(null, { status: 302, headers: { location: "/icons/icon-192.png", "cache-control": "no-cache" } });
+    }
+    const cfg = await getConfig(groupId);
     const match = typeof cfg.appIcon === "string"
       ? cfg.appIcon.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+\/=]+)$/)
       : null;
@@ -91,17 +158,64 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     });
   }
 
+  if (method === "GET" && path === "/api/manifest") {
+    if (groupId !== "default" && !(await groupExists(groupId))) {
+      return errRes("Group not found", 404);
+    }
+    const cfg = await getConfig(groupId);
+    const hasCustomIcon = Boolean(typeof cfg.appIcon === "string" && cfg.appIcon.startsWith("data:image/"));
+    const iconUrl = hasCustomIcon ? `/api/app-icon?g=${encodeURIComponent(groupId)}&v=${cfg.appIcon!.length}` : "";
+    const icons = hasCustomIcon
+      ? [
+          { src: iconUrl, sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any" },
+        ]
+      : [
+          { src: "/icons/apple-touch-icon-180.png?v=4", sizes: "180x180", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-192.png?v=4", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512.png?v=4", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512-maskable.png?v=4", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ];
+    const startUrl = groupId === "default" ? "/" : `/?g=${encodeURIComponent(groupId)}`;
+    return new Response(
+      JSON.stringify({
+        name: cfg.buildingNameEn,
+        short_name: cfg.buildingNameEn.slice(0, 12),
+        description: "Shared building & group bills with instant push notifications.",
+        id: startUrl,
+        start_url: startUrl,
+        scope: "/",
+        display: "standalone",
+        orientation: "portrait-primary",
+        background_color: "#120914",
+        theme_color: "#1d1021",
+        icons,
+      }),
+      {
+        status: 200,
+        headers: {
+          "content-type": "application/manifest+json; charset=utf-8",
+          "cache-control": "no-cache",
+        },
+      }
+    );
+  }
+
+  if (groupId !== "default" && !(await groupExists(groupId))) {
+    return jsonRes({ ok: false, notFound: true, groupId, error: "Group not found" }, 404);
+  }
+
   const secret = await getTokenSecret();
-  const isOwner = verifyOwnerToken(req, secret);
+  const isOwner = verifyOwnerToken(req, secret, groupId);
 
   // GET /api/state
   if (method === "GET" && path === "/api/state") {
     const [cfg, units, bills, alerts, subs, vapid] = await Promise.all([
-      getConfig(),
-      getUnits(),
-      getBills(),
-      getAlerts(),
-      listAllSubscriptions(),
+      getConfig(groupId),
+      getUnits(groupId),
+      getBills(groupId),
+      getAlerts(groupId),
+      listAllSubscriptions(groupId),
       getVapidKeys(),
     ]);
 
@@ -131,8 +245,9 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     return jsonRes({
       ok: true,
       cloud: true,
+      groupId,
       isOwner,
-      config: sanitizeConfig(cfg),
+      config: sanitizeConfig(cfg, groupId),
       units: safeUnits,
       bills,
       alerts,
@@ -148,12 +263,12 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const pin = String(body?.pin ?? "").trim();
     if (!pin) return errRes("PIN is required", 400);
 
-    const cfg = await getConfig();
+    const cfg = await getConfig(groupId);
     if (!verifyPin(pin, cfg.ownerPinSalt, cfg.ownerPinHash)) {
       return errRes("Invalid Owner PIN", 401);
     }
 
-    const token = createOwnerToken(secret);
+    const token = createOwnerToken(secret, groupId);
     return jsonRes({
       ok: true,
       token,
@@ -182,13 +297,16 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       return errRes("Select an apartment unit before enabling notifications", 400);
     }
 
-    await upsertSubscription({
-      endpoint: sub.endpoint,
-      keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
-      unitId,
-      role,
-      deviceLabel: String(body?.deviceLabel || "Mobile Browser").slice(0, 80),
-    });
+    await upsertSubscription(
+      {
+        endpoint: sub.endpoint,
+        keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+        unitId,
+        role,
+        deviceLabel: String(body?.deviceLabel || "Mobile Browser").slice(0, 80),
+      },
+      groupId
+    );
 
     return jsonRes({ ok: true, unitId, role });
   }
@@ -198,7 +316,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const body = await readJson<{ endpoint?: string }>(req);
     const endpoint = String(body?.endpoint || "").trim();
     if (!endpoint) return errRes("Endpoint is required", 400);
-    await deleteSubscriptionByEndpoint(endpoint);
+    await deleteSubscriptionByEndpoint(endpoint, groupId);
     return jsonRes({ ok: true });
   }
 
@@ -212,6 +330,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
       return errRes("Push subscription missing", 400);
     }
+    const cfg = await getConfig(groupId);
     const isAr = body?.lang === "ar";
     const stats = await sendPushToSubscriptions(
       [
@@ -226,11 +345,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         },
       ],
       {
-        title: isAr ? "إشعار تجريبي — 71 HOME" : "Test Notification — 71 HOME",
+        title: isAr ? `إشعار تجريبي — ${cfg.buildingNameAr}` : `Test Notification — ${cfg.buildingNameEn}`,
         body: isAr
           ? "الإشعارات تعمل بنجاح على هذا الهاتف! ستصلك تنبيهات الفواتير هنا."
           : "Push alerts are active on this phone! Bill reminders will arrive here.",
-        url: "./#alerts",
+        url: `${groupUrlPrefix}#alerts`,
         tag: `test-${Date.now()}`,
         badgeCount: 1,
       }
@@ -246,7 +365,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const refNote = String(body?.refNote || "").trim().slice(0, 140);
     if (!billId || !unitId) return errRes("billId and unitId are required", 400);
 
-    const [bills, units, cfg] = await Promise.all([getBills(), getUnits(), getConfig()]);
+    const [bills, units, cfg] = await Promise.all([getBills(groupId), getUnits(groupId), getConfig(groupId)]);
     const billIdx = bills.findIndex((b) => b.id === billId);
     if (billIdx === -1) return errRes("Bill not found", 404);
     const bill = bills[billIdx];
@@ -261,19 +380,19 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         reportedAt: new Date().toISOString(),
       };
       bills[billIdx] = bill;
-      await saveBills(bills);
+      await saveBills(bills, groupId);
     }
 
     const unit = units.find((u) => u.id === unitId);
-    const unitLabel = unit ? `Apt ${unit.aptNumber} (${unit.name})` : unitId;
-    const subs = await listAllSubscriptions();
+    const unitLabel = unit ? `Apt ${unit.aptNumber}${unit.name ? ` (${unit.name})` : ""}` : unitId;
+    const subs = await listAllSubscriptions(groupId);
     const ownerSubs = subs.filter((s) => s.role === "owner" || s.unitId === "__owner__");
 
     const remaining = round2(Math.max(0, share.amount - (share.paidAmount || 0)));
     const pushStats = await sendPushToSubscriptions(ownerSubs, {
       title: `Payment Reported • ${unitLabel}`,
       body: `${bill.title}: ${remaining} ${cfg.currencyEn}${refNote ? ` (${refNote})` : ""}`,
-      url: `./#bill/${bill.id}`,
+      url: `${groupUrlPrefix}#bill/${bill.id}`,
       tag: `paid-report-${bill.id}-${unitId}`,
       badgeCount: 1,
     });
@@ -301,7 +420,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     }>(req);
     if (!body) return errRes("Invalid JSON body", 400);
 
-    const cfg = await getConfig();
+    const cfg = await getConfig(groupId);
     if (typeof body.buildingNameEn === "string" && body.buildingNameEn.trim()) {
       cfg.buildingNameEn = body.buildingNameEn.trim().slice(0, 80);
     }
@@ -341,8 +460,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       cfg.mustChangePin = false;
     }
 
-    await saveConfig(cfg);
-    return jsonRes({ ok: true, config: sanitizeConfig(cfg) });
+    await saveConfig(cfg, groupId);
+    return jsonRes({ ok: true, config: sanitizeConfig(cfg, groupId) });
   }
 
   // POST /api/owner/units
@@ -357,7 +476,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     }>(req);
     if (!body?.action) return errRes("action is required", 400);
 
-    const units = await getUnits();
+    const units = await getUnits(groupId);
 
     if (body.action === "create") {
       const aptNumber = String(body.unit?.aptNumber || "").trim();
@@ -377,7 +496,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         depositNote: String(body.unit?.depositNote || "").trim().slice(0, 160),
       };
       units.push(newUnit);
-      await saveUnits(units);
+      await saveUnits(units, groupId);
       return jsonRes({ ok: true, unit: newUnit, units });
     }
 
@@ -401,7 +520,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         depositBalance: typeof body.unit?.depositBalance === "number" ? round2(body.unit.depositBalance) : cur.depositBalance,
         depositNote: typeof body.unit?.depositNote === "string" ? body.unit.depositNote.trim().slice(0, 160) : cur.depositNote,
       };
-      await saveUnits(units);
+      await saveUnits(units, groupId);
       return jsonRes({ ok: true, unit: units[idx], units });
     }
 
@@ -424,7 +543,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         depositBalance: nextBal,
         depositNote: typeof body.note === "string" ? body.note.trim().slice(0, 160) : cur.depositNote,
       };
-      await saveUnits(units);
+      await saveUnits(units, groupId);
       return jsonRes({ ok: true, unit: units[idx], units });
     }
 
@@ -432,7 +551,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const id = String(body.unitId || body.unit?.id || "").trim();
       const next = units.filter((u) => u.id !== id);
       if (next.length === units.length) return errRes("Unit not found", 404);
-      await saveUnits(next);
+      await saveUnits(next, groupId);
       return jsonRes({ ok: true, units: next });
     }
 
@@ -451,11 +570,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     if (!body?.action) return errRes("action is required", 400);
 
     if (body.action === "clear_all") {
-      await saveBills([]);
+      await saveBills([], groupId);
       return jsonRes({ ok: true, bills: [] });
     }
 
-    const bills = await getBills();
+    const bills = await getBills(groupId);
 
     if (body.action === "create") {
       const b = body.bill;
@@ -463,7 +582,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const totalAmount = Number(b?.totalAmount || 0);
       if (!title || !(totalAmount >= 0)) return errRes("Valid title and total amount are required", 400);
 
-      const units = await getUnits();
+      const units = await getUnits(groupId);
       let unitsChanged = false;
       const shares: Record<string, BillShare> = {};
 
@@ -504,7 +623,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         }
       }
 
-      if (unitsChanged) await saveUnits(units);
+      if (unitsChanged) await saveUnits(units, groupId);
 
       const newBill: BillRecord = normalizeBill({
         id: `b-${randomUUID().slice(0, 8)}`,
@@ -515,26 +634,27 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         splitMode: b?.splitMode === "custom" ? "custom" : "equal",
         dueDate: String(b?.dueDate || "").slice(0, 20),
         notes: String(b?.notes || "").trim().slice(0, 400),
+        instapayUrl: typeof b?.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : "",
         createdAt: new Date().toISOString(),
         shares,
       });
 
       bills.unshift(newBill);
-      await saveBills(bills);
+      await saveBills(bills, groupId);
 
       let pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0 };
       if (body.sendPushNow) {
         const [cfg, subs, alerts] = await Promise.all([
-          getConfig(),
-          listAllSubscriptions(),
-          getAlerts(),
+          getConfig(groupId),
+          listAllSubscriptions(groupId),
+          getAlerts(groupId),
         ]);
         const targetUnitIds = Object.entries(newBill.shares)
           .filter(([, sh]) => sh.status !== "paid" && sh.amount > sh.paidAmount)
           .map(([uid]) => uid);
 
         const sampleShare = targetUnitIds.length ? newBill.shares[targetUnitIds[0]]?.amount : newBill.totalAmount;
-        const alertTitle = `71 HOME • ${newBill.title}`;
+        const alertTitle = `${cfg.buildingNameEn} • ${newBill.title}`;
         const alertBody = newBill.dueDate
           ? `Total ${newBill.totalAmount} ${cfg.currencyEn} (Share ~${sampleShare} ${cfg.currencyEn}). Due ${newBill.dueDate}.`
           : `Total ${newBill.totalAmount} ${cfg.currencyEn} (Share ~${sampleShare} ${cfg.currencyEn}). Tap to view & pay.`;
@@ -554,7 +674,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
             return sendPushToSubscriptions(unitSubs, {
               title: alertTitle,
               body: unitBody,
-              url: `./#bill/${newBill.id}`,
+              url: `${groupUrlPrefix}#bill/${newBill.id}`,
               tag: `bill-${newBill.id}`,
               badgeCount,
             });
@@ -580,7 +700,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
           pushStats,
         };
         alerts.unshift(alertRecord);
-        await saveAlerts(alerts);
+        await saveAlerts(alerts, groupId);
       }
 
       return jsonRes({ ok: true, bill: newBill, bills, units: unitsChanged ? units : undefined, pushStats });
@@ -635,9 +755,10 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         splitMode: b.splitMode === "custom" ? "custom" : b.splitMode === "equal" ? "equal" : cur.splitMode,
         dueDate: typeof b.dueDate === "string" ? b.dueDate.slice(0, 20) : cur.dueDate,
         notes: typeof b.notes === "string" ? b.notes.trim().slice(0, 400) : cur.notes,
+        instapayUrl: typeof b.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : cur.instapayUrl || "",
         shares: mergedShares,
       });
-      await saveBills(bills);
+      await saveBills(bills, groupId);
       return jsonRes({ ok: true, bill: bills[idx], bills });
     }
 
@@ -645,7 +766,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const id = String(body.billId || body.bill?.id || "").trim();
       const next = bills.filter((x) => x.id !== id);
       if (next.length === bills.length) return errRes("Bill not found", 404);
-      await saveBills(next);
+      await saveBills(next, groupId);
       return jsonRes({ ok: true, bills: next });
     }
 
@@ -669,7 +790,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       return errRes("Valid billId and unitId are required", 400);
     }
 
-    const bills = await getBills();
+    const bills = await getBills(groupId);
     const idx = bills.findIndex((b) => b.id === billId);
     if (idx === -1) return errRes("Bill not found", 404);
     const cur = bills[idx];
@@ -677,7 +798,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     if (!share) return errRes("Apartment share not found", 404);
 
     if (body?.applyDeposit) {
-      const units = await getUnits();
+      const units = await getUnits(groupId);
       const uIdx = units.findIndex((u) => u.id === unitId);
       if (uIdx === -1) return errRes("Unit not found", 404);
       const unit = units[uIdx];
@@ -699,7 +820,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       };
       units[uIdx] = unit;
       bills[idx] = normalizeBill(cur);
-      await Promise.all([saveUnits(units), saveBills(bills)]);
+      await Promise.all([saveUnits(units, groupId), saveBills(bills, groupId)]);
       return jsonRes({ ok: true, bill: bills[idx], units });
     }
 
@@ -734,7 +855,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     };
     cur.totalAmount = round2(Object.values(cur.shares).reduce((s, x) => s + Number(x.amount || 0), 0));
     bills[idx] = normalizeBill(cur);
-    await saveBills(bills);
+    await saveBills(bills, groupId);
 
     return jsonRes({ ok: true, bill: bills[idx] });
   }
@@ -752,12 +873,12 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       billId?: string;
     }>(req);
 
-    const alerts = await getAlerts();
+    const alerts = await getAlerts(groupId);
 
     if (body?.action === "delete") {
       const id = String(body.alertId || "").trim();
       const next = alerts.filter((a) => a.id !== id);
-      await saveAlerts(next);
+      await saveAlerts(next, groupId);
       return jsonRes({ ok: true, alerts: next });
     }
 
@@ -769,9 +890,9 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     let targetUnitIds = Array.isArray(body?.targetUnitIds) ? body.targetUnitIds : [];
 
     const [units, bills, subs] = await Promise.all([
-      getUnits(),
-      getBills(),
-      listAllSubscriptions(),
+      getUnits(groupId),
+      getBills(groupId),
+      listAllSubscriptions(groupId),
     ]);
 
     if (targetType === "all") {
@@ -813,7 +934,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         sendPushToSubscriptions(groupSubs, {
           title,
           body: alertBody,
-          url: body?.billId ? `./#bill/${body.billId}` : "./#alerts",
+          url: body?.billId ? `${groupUrlPrefix}#bill/${body.billId}` : `${groupUrlPrefix}#alerts`,
           tag: alertTag,
           badgeCount: Math.max(1, countUnpaidBillsForUnit(bills, uid)),
         })
@@ -839,7 +960,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     };
 
     alerts.unshift(newAlert);
-    await saveAlerts(alerts);
+    await saveAlerts(alerts, groupId);
 
     return jsonRes({ ok: true, alert: newAlert, alerts, pushStats });
   }

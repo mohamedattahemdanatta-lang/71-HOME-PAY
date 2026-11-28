@@ -18,6 +18,15 @@
   <title>71 HOME — Building &amp; Neighbor Bills</title>
   <script>
     try {
+      var gp = new URLSearchParams(location.search).get("g") || "";
+      var gClean = gp.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+      if (gClean && gClean !== "default") {
+        var ml = document.querySelector('link[rel="manifest"]');
+        if (ml) ml.href = "/api/manifest?g=" + encodeURIComponent(gClean);
+        document.querySelectorAll('link[rel="apple-touch-icon"], link[rel="icon"]').forEach(function (lnk) {
+          lnk.href = "/api/app-icon?g=" + encodeURIComponent(gClean);
+        });
+      }
       var t = JSON.parse(localStorage.getItem("home71.theme") || "null");
       if (t === "velvet" || t === "dark" || t === "light") {
         document.documentElement.setAttribute("data-theme", t);
@@ -610,16 +619,26 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  const rawG = new URLSearchParams(location.search).get("g") || "";
+  const GROUP_ID = (() => {
+    const c = rawG.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+    return !c || c === "default" ? "default" : c;
+  })();
+  const GROUP_PREFIX = GROUP_ID === "default" ? "home71." : `home71.g.${GROUP_ID}.`;
+  const SHARED_KEYS = new Set(["lang", "theme"]);
+  let groupNotFound = false;
+
   const store = {
+    _key(k) { return (SHARED_KEYS.has(k) ? "home71." : GROUP_PREFIX) + k; },
     get(k, fallback = null) {
-      try { const v = localStorage.getItem("home71." + k); return v === null ? fallback : JSON.parse(v); }
+      try { const v = localStorage.getItem(this._key(k)); return v === null ? fallback : JSON.parse(v); }
       catch { return fallback; }
     },
     set(k, v) {
-      try { localStorage.setItem("home71." + k, JSON.stringify(v)); } catch {}
+      try { localStorage.setItem(this._key(k), JSON.stringify(v)); } catch {}
     },
     del(k) {
-      try { localStorage.removeItem("home71." + k); } catch {}
+      try { localStorage.removeItem(this._key(k)); } catch {}
     }
   };
 
@@ -854,7 +873,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       instapayPayWord: "Pay",
       instapayViaWord: "via InstaPay",
       instapayCopyAmtBtn: "Copy Amount",
-      instapayCopiedToast: "Amount copied! Paste it in InstaPay (attanbe@instapay), then return here & tap I Paid.",
+      instapayCopiedToast: "Amount copied! Paste it in InstaPay, then return here & tap I Paid.",
       instapayBoxTitle: "Pay Directly via InstaPay",
       instapayBoxDesc: "Tap below to open InstaPay directly — your exact amount is copied so you can paste & send.",
       instapayUrlLbl: "InstaPay Direct Payment Link",
@@ -862,6 +881,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       changeIconBtn: "Change App Icon",
       resetIconBtn: "Reset Default Icon",
       appIconHint: "Updates the icon inside the app immediately. To update an already-installed iPhone Home Screen icon, delete & re-add it from Safari.",
+      multiGroupTitle: "Create Your Own Building / Group",
+      multiGroupDesc: "Start a 100% private space for another building or group with its own Owner PIN, members, bills, InstaPay link, and icon.",
+      createGroupBtn: "+ Create New Group",
+      switchGroupBtn: "Open Group by Code",
+      groupCodeLbl: "Private Group Code (optional)",
+      groupCodeHint: "English letters/numbers only (e.g. building-14), or leave blank for auto code",
+      groupUnitsCountLbl: "Number of Apartments / Members",
+      groupCreatedTitle: "New Private Group Ready!",
+      groupCreatedDesc: "Share this private link with the new group's members — they only see their own group's data and never anyone else's.",
+      openNewGroupBtn: "Open New Group Now",
+      groupNotFoundTitle: "Group Not Found",
+      groupNotFoundDesc: "This group link does not exist yet. Check the link or create a new private group below.",
+      currentGroupLinkLbl: "This Group's Private Link",
     },
     ar: {
       appName: "71 HOME",
@@ -1072,7 +1104,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       instapayPayWord: "ادفع",
       instapayViaWord: "عبر إنستاباي",
       instapayCopyAmtBtn: "نسخ المبلغ",
-      instapayCopiedToast: "تم نسخ المبلغ! الصقه في إنستاباي (attanbe@instapay) ثم ارجع واضغط تم الدفع.",
+      instapayCopiedToast: "تم نسخ المبلغ! الصقه في إنستاباي ثم ارجع واضغط تم الدفع.",
       instapayBoxTitle: "الدفع المباشر عبر إنستاباي",
       instapayBoxDesc: "اضغط بالأسفل للانتقال مباشرة إلى إنستاباي — يتم نسخ المبلغ المطلوب لتلصقه وتدفع فوراً.",
       instapayUrlLbl: "رابط الدفع المباشر عبر إنستاباي",
@@ -1080,6 +1112,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       changeIconBtn: "تغيير أيقونة التطبيق",
       resetIconBtn: "استعادة الأيقونة الافتراضية",
       appIconHint: "تتغير الأيقونة داخل التطبيق فوراً. لتحديث أيقونة الشاشة الرئيسية المثبّتة مسبقاً على الآيفون، احذف الاختصار وأعد إضافته من سفاري.",
+      multiGroupTitle: "إنشاء عمارة / مجموعة خاصة بك",
+      multiGroupDesc: "أنشئ مساحة خاصة 100% لعمارة أو مجموعة أخرى برقم سري خاص ومالك وأعضاء وفواتير ورابط إنستاباي وأيقونة منفصلة تماماً.",
+      createGroupBtn: "+ إنشاء مجموعة جديدة",
+      switchGroupBtn: "فتح مجموعة بالكود",
+      groupCodeLbl: "كود المجموعة الخاص (اختياري)",
+      groupCodeHint: "حروف وأرقام إنجليزية فقط (مثال: building-14) أو اتركه فارغاً للتوليد التلقائي",
+      groupUnitsCountLbl: "عدد الشقق / الأعضاء",
+      groupCreatedTitle: "تم إنشاء المجموعة الخاصة بنجاح!",
+      groupCreatedDesc: "شارك هذا الرابط الخاص مع أعضاء المجموعة الجديدة — سيرون بيانات مجموعتهم فقط ولا يمكنهم رؤية بيانات أي مجموعة أخرى.",
+      openNewGroupBtn: "فتح المجموعة الجديدة الآن",
+      groupNotFoundTitle: "المجموعة غير موجودة",
+      groupNotFoundDesc: "رابط المجموعة غير موجود. تأكد من الرابط أو أنشئ مجموعة جديدة بالأسفل.",
+      currentGroupLinkLbl: "الرابط الخاص بهذه المجموعة",
     }
   };
 
@@ -1168,9 +1213,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     return lang === "ar" ? state.config.paymentInfoAr : state.config.paymentInfoEn;
   }
   const DEFAULT_INSTAPAY_URL = "https://ipn.eg/S/attanbe/instapay/178cj3";
+  function appShareUrl() {
+    return location.origin + location.pathname + (GROUP_ID !== "default" ? `?g=${encodeURIComponent(GROUP_ID)}` : "");
+  }
+  function appTitle() {
+    return GROUP_ID === "default" ? t("appName") : (buildingName() || t("appName"));
+  }
   function instapayUrl() {
-    const v = state.config && typeof state.config.instapayUrl === "string" ? state.config.instapayUrl.trim() : DEFAULT_INSTAPAY_URL;
-    return v;
+    if (state.config && typeof state.config.instapayUrl === "string") {
+      return state.config.instapayUrl.trim();
+    }
+    return GROUP_ID === "default" ? DEFAULT_INSTAPAY_URL : "";
+  }
+  function billInstapayUrl(bill) {
+    if (bill && typeof bill.instapayUrl === "string" && bill.instapayUrl.trim()) {
+      return bill.instapayUrl.trim();
+    }
+    return instapayUrl();
   }
   function copyAmountForInstaPay(amt) {
     const clean = String(round2(amt));
@@ -1185,8 +1244,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     if ($("#brandLogo")) $("#brandLogo").src = src;
     if ($("#appbarLogo")) $("#appbarLogo").src = src;
     const hasCustom = Boolean(state.config && state.config.appIcon);
+    const gq = GROUP_ID !== "default" ? `g=${encodeURIComponent(GROUP_ID)}&` : "";
     const linkHref = hasCustom
-      ? (state.cloud ? `/api/app-icon?v=${state.config.appIcon.length}` : src)
+      ? (state.cloud ? `/api/app-icon?${gq}v=${state.config.appIcon.length}` : src)
       : "./icons/apple-touch-icon-180.png?v=4";
     $$('link[rel="apple-touch-icon"], link[rel="icon"]').forEach((lnk) => {
       lnk.href = hasCustom ? linkHref : (lnk.getAttribute("rel") === "apple-touch-icon" ? "./icons/apple-touch-icon-180.png?v=4" : "./icons/icon-192.png?v=4");
@@ -1254,7 +1314,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   async function apiFetch(path, options = {}) {
     const headers = { "content-type": "application/json", ...(options.headers || {}) };
     if (ownerToken) headers["authorization"] = `Bearer ${ownerToken}`;
-    const res = await fetch(path, { ...options, headers, cache: "no-store" });
+    let finalPath = path;
+    if (GROUP_ID !== "default" && !path.startsWith("/api/groups/")) {
+      headers["x-group-id"] = GROUP_ID;
+      finalPath += (path.includes("?") ? "&" : "?") + `g=${encodeURIComponent(GROUP_ID)}`;
+    }
+    const res = await fetch(finalPath, { ...options, headers, cache: "no-store" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `HTTP ${res.status}`);
@@ -1268,6 +1333,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     try {
       const data = await apiFetch("/api/state", { method: "GET" });
       if (data && data.ok) {
+        groupNotFound = false;
         state = data;
         if (ownerToken && !data.isOwner) {
           ownerToken = "";
@@ -1286,7 +1352,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         if (!silent) toast(t("cloudSynced"));
         return true;
       }
-    } catch {
+    } catch (err) {
+      if (err && err.status === 404 && GROUP_ID !== "default") {
+        groupNotFound = true;
+        state.cloud = true;
+        renderChrome();
+        route();
+        return false;
+      }
       state.cloud = false;
       if (!myUnitId && state.units.length) {
         myUnitId = state.units[0].id;
@@ -1588,9 +1661,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const ipLineEn = ipUrl ? `\n⚡ Pay via InstaPay: ${ipUrl}` : "";
     const ipLineAr = ipUrl ? `\n⚡ الدفع المباشر عبر إنستاباي: ${ipUrl}` : "";
     if (lang === "ar") {
-      return `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nتذكير بفواتير ${buildingName()} المستحقة:\n${lines || "-"}\nإجمالي الفواتير: ${fmtMoney(stats.billsDue)}${depLineAr}\n${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`;
+      return `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nتذكير بفواتير ${buildingName()} المستحقة:\n${lines || "-"}\nإجمالي الفواتير: ${fmtMoney(stats.billsDue)}${depLineAr}\n${payInfo()}${ipLineAr}\nرابط التطبيق: ${appShareUrl()}`;
     }
-    return `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nFriendly reminder for ${buildingName()} bills due:\n${lines || "-"}\nBills total: ${fmtMoney(stats.billsDue)}${depLineEn}\n${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
+    return `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nFriendly reminder for ${buildingName()} bills due:\n${lines || "-"}\nBills total: ${fmtMoney(stats.billsDue)}${depLineEn}\n${payInfo()}${ipLineEn}\nApp: ${appShareUrl()}`;
   }
 
   // ---------- Chrome & Language & Theme ----------
@@ -1601,7 +1674,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const k = el.getAttribute("data-i18n");
       if (k) el.textContent = t(k);
     });
-    $("#brandName").textContent = t("appName");
+    document.title = appTitle();
+    $("#brandName").textContent = appTitle();
     $("#brandSub").textContent = buildingName();
     if ($("#brandCredit")) $("#brandCredit").textContent = t("designedBy");
     applyAppIcon();
@@ -1668,6 +1742,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   // ---------- Views ----------
   function renderHome() {
     const el = $("#view-home");
+    if (groupNotFound) {
+      el.innerHTML = `
+        <div class="stack">
+          <div class="card empty stack-sm">
+            <b>⚠️ ${esc(t("groupNotFoundTitle"))} (${esc(GROUP_ID)})</b>
+            <p class="lead">${esc(t("groupNotFoundDesc"))}</p>
+            <div class="btn-row" style="margin-top:8px">
+              <button type="button" class="btn btn-primary" id="nfCreateGroupBtn">${esc(t("createGroupBtn"))}</button>
+              <button type="button" class="btn" id="nfSwitchGroupBtn">🔑 ${esc(t("switchGroupBtn"))}</button>
+            </div>
+          </div>
+          <div class="credit">${esc(t("designedBy"))}</div>
+        </div>
+      `;
+      if ($("#nfCreateGroupBtn")) $("#nfCreateGroupBtn").onclick = () => openCreateGroupSheet();
+      if ($("#nfSwitchGroupBtn")) $("#nfSwitchGroupBtn").onclick = () => openSwitchGroupSheet();
+      return;
+    }
     const owner = isOwnerMode();
     const curUnit = unitById(myUnitId);
     const sub = cachedPushSub;
@@ -1867,7 +1959,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="section-title"><h2>${esc(t("recentAlertsTitle"))}</h2><a href="#alerts">${esc(t("seeAll"))}</a></div>
           <div class="list">${latestAlerts || `<div class="card empty">${esc(t("noAlerts"))}</div>`}</div>
         </div>
-        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
+        <div class="credit">${esc(appTitle())} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
       </div>
     `;
 
@@ -2034,7 +2126,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const myRem = shareRemaining(mySh);
       const myDep = round2(curUnit.depositBalance || 0);
       const dueAmt = round2(myRem > 0 ? myRem : mySh.amount);
-      const ipUrl = instapayUrl();
+      const ipUrl = billInstapayUrl(bill);
       neighborCardHtml = `
         <div class="card stack-sm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2427,7 +2519,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       $("#copyAlertWaBtn").onclick = async () => {
         const title = ($("#alTitle").value || "").trim();
         const body = ($("#alBody").value || "").trim();
-        const txt = `*${buildingName()}*\n*${title}*\n${body}\n\n${payInfo()}\n${location.origin}`;
+        const txt = `*${buildingName()}*\n*${title}*\n${body}\n\n${payInfo()}\n${appShareUrl()}`;
         try { await navigator.clipboard.writeText(txt); toast(t("savedToast")); } catch { toast(txt); }
       };
     }
@@ -2655,7 +2747,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <button type="button" class="btn" id="toggleLangSettingsBtn">${lang === "ar" ? "English" : "العربية"}</button>
           </div>
         </div>
-        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
+        <div class="card stack-sm">
+          <h3>🏘️ ${esc(t("multiGroupTitle"))}</h3>
+          <p class="lead">${esc(t("multiGroupDesc"))}</p>
+          <div class="field">
+            <label>${esc(t("currentGroupLinkLbl"))}</label>
+            <input type="text" readonly value="${esc(appShareUrl())}" id="curGroupLinkInput" />
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="settingsCreateGroupBtn">${esc(t("createGroupBtn"))}</button>
+            <button type="button" class="btn" id="settingsSwitchGroupBtn">🔑 ${esc(t("switchGroupBtn"))}</button>
+            <button type="button" class="btn" id="settingsCopyGroupLinkBtn">📋 ${esc(t("copyLinkBtn"))}</button>
+          </div>
+        </div>
+        <div class="credit">${esc(appTitle())} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
       </div>
     `;
 
@@ -2828,6 +2933,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     }
     $("#openThemeSettingsBtn").onclick = openThemeSheet;
     $("#toggleLangSettingsBtn").onclick = toggleLang;
+    if ($("#settingsCreateGroupBtn")) $("#settingsCreateGroupBtn").onclick = openCreateGroupSheet;
+    if ($("#settingsSwitchGroupBtn")) $("#settingsSwitchGroupBtn").onclick = openSwitchGroupSheet;
+    if ($("#settingsCopyGroupLinkBtn")) {
+      $("#settingsCopyGroupLinkBtn").onclick = async () => {
+        try { await navigator.clipboard.writeText(appShareUrl()); toast(t("savedToast")); } catch {}
+      };
+    }
   }
 
   // ---------- Modal Sheets (Bill Editor, Share Editor, Deposit Manager, Unit Editor, Invite, Theme) ----------
@@ -2879,6 +2991,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="field full">
             <label>${esc(t("billNotesLbl"))}</label>
             <input type="text" id="nbNotes" value="${esc(existingBill?.notes || "")}" />
+          </div>
+          <div class="field full">
+            <label>⚡ ${esc(t("instapayUrlLbl"))}</label>
+            <input type="text" id="nbInstapayUrl" value="${esc(existingBill?.instapayUrl || instapayUrl())}" placeholder="https://ipn.eg/S/..." />
           </div>
           <div class="field full">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
@@ -2998,6 +3114,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         splitMode: $("#nbSplit", back).value,
         dueDate: $("#nbDue", back).value,
         notes: $("#nbNotes", back).value.trim(),
+        instapayUrl: ($("#nbInstapayUrl", back)?.value || "").trim(),
         shares,
       };
       const sendPushNow = !isEdit && Boolean($("#nbSendPush", back)?.checked);
@@ -3230,6 +3347,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const unpaidRows = st.unpaidBills.length
         ? st.unpaidBills.map(({ bill, share, remaining }) => {
             const c = catObj(bill.category);
+            const billIp = billInstapayUrl(bill);
             return `
               <div class="check-card" style="padding:11px 12px">
                 <div class="top">
@@ -3243,7 +3361,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
                 </div>
                 <div class="btn-row">
                   <button type="button" class="btn btn-sm" data-ud-open-bill="${esc(bill.id)}">${esc(t("openBillWord"))} →</button>
-                  ${(!owner || isMe) && ipUrl ? `<a class="btn btn-sm btn-instapay" data-ud-instapay="${esc(remaining)}" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(remaining))}</a>` : ""}
+                  ${(!owner || isMe) && billIp ? `<a class="btn btn-sm btn-instapay" data-ud-instapay="${esc(remaining)}" target="_blank" rel="noopener" href="${esc(billIp)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(remaining))}</a>` : ""}
                   ${owner ? `<button type="button" class="btn btn-sm btn-green" data-ud-mark-paid="${esc(bill.id)}">✓ ${esc(t("markPaid"))}</button>` : ""}
                   ${owner && u.depositBalance > 0 ? `<button type="button" class="btn btn-sm btn-amber" data-ud-use-dep="${esc(bill.id)}">💰 ${esc(t("useDepositBtn"))}</button>` : ""}
                 </div>
@@ -3401,12 +3519,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     if (!bill) return;
     const shareEntries = Object.entries(bill.shares || {});
     const firstAmt = shareEntries.length ? shareEntries[0][1].amount : bill.totalAmount;
-    const ipUrl = instapayUrl();
+    const ipUrl = billInstapayUrl(bill);
     const ipLineEn = ipUrl ? `\n⚡ Pay via InstaPay: ${ipUrl}` : "";
     const ipLineAr = ipUrl ? `\n⚡ الدفع المباشر عبر إنستاباي: ${ipUrl}` : "";
     const groupMsg = lang === "ar"
-      ? `*${buildingName()}* 🏢\nفاتورة جديدة: *${bill.title}* (${catLabel(bill.category)})\nالإجمالي: *${fmtMoney(bill.totalAmount)}* • حصة الشقة: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `آخر موعد للسداد: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`
-      : `*${buildingName()}* 🏢\nNew Bill: *${bill.title}* (${catLabel(bill.category)})\nTotal: *${fmtMoney(bill.totalAmount)}* • Share: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `Due Date: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
+      ? `*${buildingName()}* 🏢\nفاتورة جديدة: *${bill.title}* (${catLabel(bill.category)})\nالإجمالي: *${fmtMoney(bill.totalAmount)}* • حصة الشقة: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `آخر موعد للسداد: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${appShareUrl()}`
+      : `*${buildingName()}* 🏢\nNew Bill: *${bill.title}* (${catLabel(bill.category)})\nTotal: *${fmtMoney(bill.totalAmount)}* • Share: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `Due Date: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${appShareUrl()}`;
 
     const rowsHtml = shareEntries.map(([uid, sh]) => {
       const u = unitById(uid);
@@ -3414,8 +3532,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const rem = shareRemaining(sh);
       const st = unitUnpaidStats(uid);
       const msg = lang === "ar"
-        ? `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nفاتورة جديدة في *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (المتبقي بعد المقدم: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• آخر موعد: ${bill.dueDate}\n` : ""}• إجمالي غير المدفوع على الشقة: *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• رصيد مقدم متاح: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`
-        : `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nNew bill in *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (Remaining after deposit: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• Due: ${bill.dueDate}\n` : ""}• Total unpaid (all bills): *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• Advance deposit: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
+        ? `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nفاتورة جديدة في *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (المتبقي بعد المقدم: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• آخر موعد: ${bill.dueDate}\n` : ""}• إجمالي غير المدفوع على الشقة: *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• رصيد مقدم متاح: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${appShareUrl()}`
+        : `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nNew bill in *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (Remaining after deposit: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• Due: ${bill.dueDate}\n` : ""}• Total unpaid (all bills): *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• Advance deposit: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${appShareUrl()}`;
       const href = buildWhatsAppUrl(u.phone, msg);
       return `
         <div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;background:var(--surface-2);border-radius:12px">
@@ -3669,10 +3787,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   }
 
   function openInviteSheet() {
-    const link = location.origin + location.pathname;
+    const link = appShareUrl();
+    const gTitle = appTitle();
     const msg = lang === "ar"
-      ? `أهلاً جيران ${buildingName()} 👋\nهذا تطبيق *71 HOME* لمتابعة فواتير الكهرباء والمياه والصيانة واستلام إشعارات الفواتير فوراً على الهاتف:\n${link}\n\n📱 *لتفعيل الإشعارات والشارة الحمراء على الأيقونة (مرة واحدة فقط):*\n• *للآيفون:* افتح الرابط في Safari ← اضغط مشاركة (↑) ← *إضافة إلى الشاشة الرئيسية* ← افتح أيقونة *71 HOME* واختر شقتك واضغط *تفعيل الإشعارات*.\n• *للأندرويد:* افتح الرابط في Chrome ← اختر شقتك ← اضغط *تثبيت التطبيق* و*تفعيل الإشعارات*.`
-      : `Hello ${buildingName()} neighbors 👋\nHere is our *71 HOME* app for building bills & instant phone notifications:\n${link}\n\n📱 *One-time setup for Lock-Screen Alerts & Red Icon Badge:*\n• *iPhone:* Open in Safari → tap Share (↑) → *Add to Home Screen* → open the *71 HOME* icon, pick your apartment & tap *Enable Bill Notifications*.\n• *Android:* Open in Chrome → pick your apartment → tap *Install* & *Enable Bill Notifications*.`;
+      ? `أهلاً جيران ${buildingName()} 👋\nهذا تطبيق *${gTitle}* لمتابعة فواتير الكهرباء والمياه والصيانة واستلام إشعارات الفواتير فوراً على الهاتف:\n${link}\n\n📱 *لتفعيل الإشعارات والشارة الحمراء على الأيقونة (مرة واحدة فقط):*\n• *للآيفون:* افتح الرابط في Safari ← اضغط مشاركة (↑) ← *إضافة إلى الشاشة الرئيسية* ← افتح أيقونة *${gTitle}* واختر شقتك واضغط *تفعيل الإشعارات*.\n• *للأندرويد:* افتح الرابط في Chrome ← اختر شقتك ← اضغط *تثبيت التطبيق* و*تفعيل الإشعارات*.`
+      : `Hello ${buildingName()} neighbors 👋\nHere is our *${gTitle}* app for building bills & instant phone notifications:\n${link}\n\n📱 *One-time setup for Lock-Screen Alerts & Red Icon Badge:*\n• *iPhone:* Open in Safari → tap Share (↑) → *Add to Home Screen* → open the *${gTitle}* icon, pick your apartment & tap *Enable Bill Notifications*.\n• *Android:* Open in Chrome → pick your apartment → tap *Install* & *Enable Bill Notifications*.`;
     const back = document.createElement("div");
     back.className = "sheet-back";
     back.innerHTML = `
@@ -3696,6 +3815,128 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     $("#closeInvite", back).onclick = closeOverlay;
     $("#copyInviteLink", back).onclick = async () => {
       try { await navigator.clipboard.writeText(link); toast(t("savedToast")); } catch {}
+    };
+    openOverlay(back);
+  }
+
+  function openCreateGroupSheet() {
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>🏘️ ${esc(t("createGroupBtn"))}</h3>
+          <button type="button" class="link-btn" id="closeCreateGroup">${esc(t("cancel"))}</button>
+        </div>
+        <p class="lead" style="margin-top:6px">${esc(t("multiGroupDesc"))}</p>
+        <div class="fields" style="margin-top:12px">
+          <div class="field full">
+            <label>${esc(t("buildingEnLbl"))}</label>
+            <input type="text" id="cgNameEn" placeholder="e.g. Building 14 / Nile Group" />
+          </div>
+          <div class="field full">
+            <label>${esc(t("buildingArLbl"))}</label>
+            <input type="text" id="cgNameAr" placeholder="مثال: عمارة 14 / جروب الأصدقاء" />
+          </div>
+          <div class="field">
+            <label>${esc(t("enterPinLbl"))} (Owner)</label>
+            <input type="password" inputmode="numeric" id="cgPin" placeholder="4-16 digits" />
+          </div>
+          <div class="field">
+            <label>${esc(t("groupUnitsCountLbl"))}</label>
+            <input type="number" id="cgUnitsCount" value="6" min="1" max="50" />
+          </div>
+          <div class="field full">
+            <label>${esc(t("groupCodeLbl"))}</label>
+            <input type="text" id="cgCode" placeholder="building-14" />
+            <small class="muted">${esc(t("groupCodeHint"))}</small>
+          </div>
+          <div class="field full">
+            <label>⚡ ${esc(t("instapayUrlLbl"))} (${esc(lang === "ar" ? "اختياري" : "optional")})</label>
+            <input type="text" id="cgInstapay" placeholder="https://ipn.eg/S/..." />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="submitCreateGroupBtn" style="margin-top:14px">${esc(t("createGroupBtn"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, false);
+    $("#closeCreateGroup", back).onclick = closeOverlay;
+    $("#submitCreateGroupBtn", back).onclick = async () => {
+      const buildingNameEn = ($("#cgNameEn", back).value || "").trim();
+      const buildingNameAr = ($("#cgNameAr", back).value || "").trim() || buildingNameEn;
+      const ownerPin = ($("#cgPin", back).value || "").trim();
+      const apartmentCount = Number($("#cgUnitsCount", back).value || 6);
+      const groupCode = ($("#cgCode", back).value || "").trim();
+      const instapay = ($("#cgInstapay", back).value || "").trim();
+      if (!buildingNameEn) { toast(lang === "ar" ? "أدخل اسم العمارة أو المجموعة" : "Enter building/group name"); return; }
+      if (ownerPin.length < 4 || ownerPin.length > 16) { toast(lang === "ar" ? "الرقم السري يجب أن يكون 4 إلى 16 رقم" : "PIN must be 4 to 16 characters"); return; }
+      if (!state.cloud) { toast(t("demoBanner")); return; }
+      try {
+        $("#submitCreateGroupBtn", back).disabled = true;
+        const res = await apiFetch("/api/groups/create", {
+          method: "POST",
+          body: JSON.stringify({ buildingNameEn, buildingNameAr, ownerPin, apartmentCount, groupCode, instapayUrl: instapay })
+        });
+        const newId = res.groupId;
+        try {
+          localStorage.setItem(`home71.g.${newId}.ownerToken`, JSON.stringify(res.token));
+          localStorage.setItem(`home71.g.${newId}.freshResetV3`, "true");
+        } catch {}
+        const newUrl = `${location.origin}${location.pathname}?g=${encodeURIComponent(newId)}`;
+        const waTxt = lang === "ar"
+          ? `أهلاً بكم في تطبيق *${buildingNameAr}* 👋\nهذا الرابط الخاص بمجموعتنا:\n${newUrl}\nكود المجموعة: *${newId}*`
+          : `Welcome to *${buildingNameEn}* 👋\nHere is our private building/group link:\n${newUrl}\nGroup Code: *${newId}*`;
+        back.innerHTML = `
+          <div class="sheet" role="dialog">
+            <div class="grab"></div>
+            <h3>✅ ${esc(t("groupCreatedTitle"))}</h3>
+            <p class="lead" style="margin-top:6px">${esc(t("groupCreatedDesc"))}</p>
+            <div class="alert-box alert-qc" style="margin-top:12px">
+              <b>${esc(buildingNameEn)}</b> (${esc(newId)})
+            </div>
+            <input type="text" readonly value="${esc(newUrl)}" style="margin-top:10px" />
+            <div class="btn-row" style="margin-top:12px">
+              <button type="button" class="btn" id="cgCopyNewUrl">📋 ${esc(t("copyLinkBtn"))}</button>
+              <a class="btn btn-green" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", waTxt))}">💬 ${esc(t("shareWhatsAppBtn"))}</a>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="cgOpenNowBtn" style="margin-top:10px">${esc(t("openNewGroupBtn"))} →</button>
+          </div>
+        `;
+        $("#cgCopyNewUrl", back).onclick = async () => {
+          try { await navigator.clipboard.writeText(newUrl); toast(t("savedToast")); } catch {}
+        };
+        $("#cgOpenNowBtn", back).onclick = () => { location.href = newUrl; };
+      } catch (e) {
+        if ($("#submitCreateGroupBtn", back)) $("#submitCreateGroupBtn", back).disabled = false;
+        toast(e.message || "Error creating group");
+      }
+    };
+    openOverlay(back);
+  }
+
+  function openSwitchGroupSheet() {
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>🔑 ${esc(t("switchGroupBtn"))}</h3>
+          <button type="button" class="link-btn" id="closeSwitchGroup">${esc(t("cancel"))}</button>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label>${esc(t("groupCodeLbl"))}</label>
+          <input type="text" id="sgCodeInput" placeholder="building-14 (empty = 71 HOME)" />
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="goGroupBtn" style="margin-top:14px">${esc(t("openNewGroupBtn"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeSwitchGroup", back).onclick = closeOverlay;
+    $("#goGroupBtn", back).onclick = () => {
+      const raw = ($("#sgCodeInput", back).value || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+      location.href = !raw || raw === "default" ? `${location.origin}${location.pathname}` : `${location.origin}${location.pathname}?g=${encodeURIComponent(raw)}`;
     };
     openOverlay(back);
   }
@@ -3819,7 +4060,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     $$(".tabbar .tab").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === navTab ? "page" : "false"));
 
     $("#backBtn").hidden = tab !== "bill";
-    $("#viewTitle").textContent = tab === "home" ? t("appName") : t("tab" + navTab.charAt(0).toUpperCase() + navTab.slice(1));
+    $("#viewTitle").textContent = tab === "home" ? appTitle() : t("tab" + navTab.charAt(0).toUpperCase() + navTab.slice(1));
     $("#viewSub").textContent = tab === "home" ? t("designedBy") : buildingName();
 
     if (tab === "home") renderHome();
