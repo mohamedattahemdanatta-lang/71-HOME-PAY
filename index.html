@@ -1,0 +1,3546 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="velvet">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#1d1021" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="71 HOME" />
+  <meta name="application-name" content="71 HOME" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
+  <title>71 HOME — Building &amp; Neighbor Bills</title>
+  <script>
+    try {
+      var t = JSON.parse(localStorage.getItem("home71.theme") || "null");
+      if (t === "velvet" || t === "dark" || t === "light") {
+        document.documentElement.setAttribute("data-theme", t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.content = t === "velvet" ? "#1d1021" : t === "dark" ? "#111824" : "#0b6e85";
+      }
+      var l = JSON.parse(localStorage.getItem("home71.lang") || "null");
+      if (l === "ar" || l === "en") {
+        document.documentElement.setAttribute("lang", l);
+        document.documentElement.setAttribute("dir", l === "ar" ? "rtl" : "ltr");
+      }
+    } catch (e) {}
+  </script>
+<style>
+/* ==========================================================================
+   BAYTBILLS — Building & Neighbor Bills PWA (Matching Mud Lab UI & UX)
+   Velvet (default), Dark, and Light themes. Big touch targets, iOS & Android PWA.
+   ========================================================================== */
+:root, :root[data-theme="light"] {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f1f4f8;
+  --text: #0f172a;
+  --text-2: #475569;
+  --muted: #64748b;
+  --border: #d3dbe5;
+  --primary: #0b6e85;
+  --primary-ink: #ffffff;
+  --primary-soft: #dff1f6;
+  --amber: #a14a06;
+  --amber-soft: #fdf0d5;
+  --green: #047857;
+  --green-soft: #dbf5ea;
+  --red: #b91c1c;
+  --red-soft: #fde4e4;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.05);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #090d14;
+  --surface: #111824;
+  --surface-2: #182232;
+  --text: #edf2f7;
+  --text-2: #a7b4c6;
+  --muted: #7c8b9f;
+  --border: #253247;
+  --primary: #38bdf8;
+  --primary-ink: #041c2c;
+  --primary-soft: rgba(56, 189, 248, 0.15);
+  --amber: #fbbf24;
+  --amber-soft: rgba(251, 191, 36, 0.13);
+  --green: #34d399;
+  --green-soft: rgba(52, 211, 153, 0.13);
+  --red: #f87171;
+  --red-soft: rgba(248, 113, 113, 0.14);
+  --shadow: 0 4px 18px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
+}
+:root[data-theme="velvet"] {
+  --bg: #120914;
+  --surface: #1d1021;
+  --surface-2: #28172e;
+  --text: #f6ecf3;
+  --text-2: #cfb8c9;
+  --muted: #9a7e96;
+  --border: #3d2445;
+  --primary: #e06ca8;
+  --primary-ink: #1c0713;
+  --primary-soft: rgba(224, 108, 168, 0.16);
+  --amber: #f3c46b;
+  --amber-soft: rgba(243, 196, 107, 0.14);
+  --green: #4ade9a;
+  --green-soft: rgba(74, 222, 154, 0.13);
+  --red: #fb7185;
+  --red-soft: rgba(251, 113, 133, 0.15);
+  --shadow: 0 6px 22px rgba(5, 1, 8, 0.48), inset 0 1px 0 rgba(255, 220, 240, 0.06);
+  color-scheme: dark;
+}
+:root {
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, "Tahoma", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Roboto Mono", Menlo, monospace;
+  --appbar-h: 56px;
+  --tabbar-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, h4 { margin: 0; line-height: 1.25; color: var(--text); }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- App shell ---------- */
+.app-col { min-width: 0; }
+.appbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 4px;
+  height: calc(var(--appbar-h) + var(--safe-t));
+  padding: var(--safe-t) 8px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.appbar-title { flex: 1; min-width: 0; padding-inline-start: 6px; }
+.appbar-title b { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-title small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -1px; }
+.icon-btn {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  display: inline-grid; place-items: center;
+  background: transparent; border: 0; color: var(--text);
+  position: relative;
+}
+.icon-btn:active { background: var(--surface-2); }
+.icon-btn svg { width: 22px; height: 22px; }
+
+.lang-pill {
+  flex: none; height: 34px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  font-size: 12.5px; font-weight: 700;
+}
+.role-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-2);
+  font-size: 12px; font-weight: 700; max-width: 132px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.role-pill.owner { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.role-pill.offline { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--tabbar-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.tabbar .brand { display: none; }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; background: none; color: var(--muted);
+  font-size: 11px; font-weight: 600; text-decoration: none; min-width: 0; position: relative;
+}
+.tab .ico { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; position: relative; }
+.tab svg { width: 22px; height: 22px; }
+.tab[aria-current="page"] { color: var(--primary); }
+.tab[aria-current="page"] .ico { background: var(--primary-soft); }
+.tab-dot {
+  position: absolute; top: 2px; right: 10px;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--red); color: #fff; font-size: 10px; font-weight: 800;
+  display: grid; place-items: center; line-height: 1;
+}
+[dir="rtl"] .tab-dot { right: auto; left: 10px; }
+
+main#views {
+  padding: 16px 16px calc(var(--tabbar-h) + var(--safe-b) + 28px);
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.view { display: none; }
+.view.active { display: block; animation: viewIn 0.16s ease-out; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (min-width: 900px) {
+  .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+  .tabbar {
+    position: sticky; top: 0; height: 100vh;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 14px 12px; border-top: 0; border-inline-end: 1px solid var(--border);
+  }
+  .tabbar .brand { display: block; padding: 4px 10px 18px; }
+  .tab { flex-direction: row; justify-content: flex-start; gap: 10px; font-size: 15px; padding: 6px; border-radius: 12px; }
+  .tab .ico { width: 40px; height: 36px; }
+  .tab[aria-current="page"] { background: var(--primary-soft); }
+  .tab[aria-current="page"] .ico { background: transparent; }
+  .tab-dot { position: static; margin-inline-start: auto; }
+  main#views { padding: 24px 32px 48px; }
+}
+.brand-mark-img {
+  display: inline-block; width: 38px; height: 38px; border-radius: 10px;
+  object-fit: cover; vertical-align: middle; margin-inline-end: 8px;
+  border: 1.5px solid var(--primary);
+}
+.brand-mark {
+  display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
+  background: var(--primary); color: var(--primary-ink); font-weight: 800; font-size: 15px;
+  vertical-align: middle; margin-inline-end: 8px;
+}
+.brand b { font-size: 16px; vertical-align: middle; }
+.brand small { display: block; color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+/* ---------- Generic components ---------- */
+.stack { display: grid; gap: 16px; }
+.stack-sm { display: grid; gap: 10px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 16px; box-shadow: var(--shadow);
+}
+.section-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 8px 2px 10px;
+}
+.section-title h2 { font-size: 18px; }
+.section-title a, .link-btn { color: var(--primary); font-weight: 600; font-size: 14px; text-decoration: none; background: none; border: 0; padding: 6px 0; }
+.lead { color: var(--text-2); font-size: 14.5px; }
+.muted { color: var(--muted); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-weight: 650; font-size: 15px; text-decoration: none; text-align: center;
+}
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 19px; height: 19px; flex: none; }
+.btn-primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+.btn-green { background: var(--green-soft); color: var(--green); border-color: transparent; }
+.btn-amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+.btn-danger { color: var(--red); border-color: rgba(251, 113, 133, 0.35); }
+.btn-sm { min-height: 38px; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }
+.btn-block { width: 100%; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-row > .btn { flex: 1 1 140px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+  background: var(--surface-2); color: var(--text-2); line-height: 1.3;
+}
+.badge-cyan { background: var(--primary-soft); color: var(--primary); }
+.badge-amber { background: var(--amber-soft); color: var(--amber); }
+.badge-emerald { background: var(--green-soft); color: var(--green); }
+.badge-red { background: var(--red-soft); color: var(--red); }
+
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -16px; padding: 2px 16px 4px; -webkit-overflow-scrolling: touch;
+}
+.chips::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .chips { margin: 0; padding: 2px 0 4px; flex-wrap: wrap; } }
+.chip {
+  flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  font-weight: 650; font-size: 13.5px; white-space: nowrap;
+}
+.chip.active { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.sticky-sub {
+  position: sticky; top: calc(var(--appbar-h) + var(--safe-t)); z-index: 20;
+  background: var(--bg); padding: 10px 16px 8px; margin: -8px -16px 0;
+}
+@media (min-width: 900px) { .sticky-sub { margin: -8px 0 0; padding: 10px 0 8px; } }
+
+.search-field { position: relative; }
+.search-field svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.search-field input { padding-inline-start: 44px !important; }
+[dir="rtl"] .search-field svg { left: auto; right: 14px; }
+
+input[type="search"], input[type="text"], input[type="number"], input[type="date"], input[type="month"], input[type="tel"], input[type="password"], select, textarea {
+  width: 100%; min-height: 46px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); font-size: 16px;
+}
+textarea { min-height: 88px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+.list { display: grid; gap: 10px; }
+@media (min-width: 900px) { .list.two-col { grid-template-columns: 1fr 1fr; } }
+
+.list-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) 20px; gap: 12px; align-items: center;
+  width: 100%; padding: 12px; text-align: start;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  color: var(--text); text-decoration: none; box-shadow: var(--shadow);
+}
+.list-row:active { background: var(--surface-2); }
+.list-row .thumb {
+  width: 52px; height: 52px; border-radius: 12px; background: var(--primary-soft);
+  display: grid; place-items: center; color: var(--primary); font-weight: 800; font-size: 22px;
+}
+.list-row b { display: block; font-size: 15.5px; font-weight: 650; line-height: 1.3; }
+.list-row .meta { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+.list-row .chev { color: var(--muted); width: 20px; height: 20px; }
+[dir="rtl"] .list-row .chev { transform: scaleX(-1); }
+
+/* tile grid on home */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  padding: 12px; min-height: 86px; border-radius: 14px; text-align: start;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); box-shadow: var(--shadow);
+}
+.tile .code { font: 700 12px var(--font-sans); color: var(--primary); background: var(--primary-soft); padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; }
+.tile b { font-size: 14px; line-height: 1.3; font-weight: 650; }
+.tile small { font-size: 12px; color: var(--muted); }
+
+/* apartment bubbles on home */
+.apt-bubbles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.apt-bubble {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
+  padding: 12px 8px 10px; border-radius: 18px; text-align: center;
+  background: var(--surface); border: 1.5px solid var(--border); color: var(--text); box-shadow: var(--shadow);
+  min-width: 0; transition: transform 0.12s, border-color 0.12s;
+}
+.apt-bubble:active { transform: scale(0.97); }
+.apt-bubble.is-me { border-color: var(--primary); background: var(--primary-soft); }
+.apt-bubble.add-bubble { border-style: dashed; background: transparent; color: var(--primary); }
+.apt-orb {
+  width: 46px; height: 46px; border-radius: 50%; overflow: hidden; flex: none;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 15px; letter-spacing: -0.02em;
+  background: var(--surface-2); border: 2.5px solid var(--border); color: var(--text);
+}
+.apt-orb img, .apt-avatar-lg img, .apt-avatar-sm img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.apt-avatar-lg {
+  width: 68px; height: 68px; border-radius: 50%; overflow: hidden; flex: none;
+  display: grid; place-items: center; font-weight: 800; font-size: 22px;
+  background: var(--primary-soft); border: 2.5px solid var(--primary); color: var(--primary);
+}
+.apt-avatar-sm {
+  width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none;
+  display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  background: var(--primary-soft); border: 2px solid var(--border); color: var(--primary);
+}
+.btn.wa-sent { background: var(--green-soft); color: var(--green); border-color: transparent; }
+.apt-orb.due { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.apt-orb.warn { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); }
+.apt-orb.ok { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.apt-orb.me { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+.apt-b-name {
+  font-size: 13px; font-weight: 700; line-height: 1.2; width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.apt-b-sub {
+  font-size: 11px; color: var(--muted); line-height: 1.2; width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.apt-b-amt {
+  font: 700 11px var(--font-mono); padding: 2px 7px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2);
+}
+.apt-b-amt.due { background: var(--red-soft); color: var(--red); }
+.apt-b-amt.ok { background: var(--green-soft); color: var(--green); }
+.apt-b-edit {
+  position: absolute; top: 6px; inset-inline-end: 6px;
+  font-size: 11px; line-height: 1; opacity: 0.78;
+}
+
+.hero-card { background: var(--primary); color: var(--primary-ink); border: 0; }
+.hero-card h1 { color: inherit; font-size: 23px; margin-top: 2px; }
+.hero-card p { opacity: 0.92; font-size: 14px; margin: 6px 0 14px; }
+.hero-card .btn { background: var(--primary-ink); color: var(--primary); border: 0; }
+.hero-card .btn.ghost { background: transparent; color: var(--primary-ink); border: 1px solid currentColor; }
+:root[data-theme="dark"] .hero-card { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+:root[data-theme="dark"] .hero-card .btn { background: var(--primary); color: var(--primary-ink); }
+:root[data-theme="dark"] .hero-card .btn.ghost { background: transparent; color: var(--text); }
+
+.ios-install-card {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap;
+  background: var(--primary-soft); border: 1px solid var(--border); border-inline-start: 4px solid var(--primary);
+  border-radius: 14px; padding: 13px 14px; font-size: 13.5px; line-height: 1.45;
+}
+.ios-install-card b { display: block; font-size: 14.5px; color: var(--text); margin-bottom: 2px; }
+.ios-install-card span { color: var(--text-2); display: block; }
+
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpis div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.kpis span { display: block; font-size: 11px; font-weight: 700; color: var(--muted); }
+.kpis b { display: block; font: 700 15px var(--font-mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.check-card { display: grid; gap: 10px; width: 100%; text-align: start; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); color: var(--text); }
+.check-card .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.check-card .top b { font-size: 15.5px; }
+
+.alert-box { padding: 14px 16px; border-radius: 14px; border-inline-start: 5px solid; font-size: 14px; line-height: 1.5; background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-inline-end: 1px solid var(--border); }
+.alert-qc { background: var(--green-soft); border-inline-start-color: var(--green); }
+.alert-hse { background: var(--red-soft); border-inline-start-color: var(--red); }
+.alert-info { background: var(--primary-soft); border-inline-start-color: var(--primary); }
+.alert-warn { background: var(--amber-soft); border-inline-start-color: var(--amber); }
+
+.progress { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-2); }
+.progress .track { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.progress .fill { height: 100%; background: var(--green); border-radius: inherit; transition: width 0.2s; }
+
+.seg {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 4px;
+}
+.seg button {
+  min-height: 40px; border: 0; border-radius: 10px; background: none;
+  color: var(--text-2); font-weight: 650; font-size: 13.5px; padding: 0 8px;
+}
+.seg button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+:root[data-theme="dark"] .seg button.active,
+:root[data-theme="velvet"] .seg button.active { background: var(--primary); color: var(--primary-ink); }
+
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fields .full { grid-column: 1 / -1; }
+.field { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.field label { font-size: 13px; font-weight: 650; color: var(--text-2); }
+
+/* ---------- Bottom sheets & Toast ---------- */
+.sheet-back { position: fixed; inset: 0; z-index: 70; background: rgba(5, 10, 18, 0.56); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: 100%; max-width: 540px; background: var(--surface); border-radius: 22px 22px 0 0;
+  padding: 10px 18px calc(18px + var(--safe-b)); max-height: 92vh; overflow-y: auto;
+}
+@media (min-width: 640px) { .sheet-back { align-items: center; } .sheet { border-radius: 22px; } }
+.sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--border); margin: 0 auto 12px; }
+.sheet h3 { font-size: 18px; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 90;
+  background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: 14px;
+  max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 10px;
+}
+@media (min-width: 900px) { .toast { bottom: 24px; } }
+
+.empty { text-align: center; padding: 36px 18px; color: var(--text-2); }
+.empty b { display: block; font-size: 17px; color: var(--text); margin-bottom: 6px; }
+
+/* Theme picker sheet */
+.theme-list { display: grid; gap: 10px; margin-top: 14px; }
+.theme-opt {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  width: 100%; padding: 13px 14px; text-align: start;
+  border-radius: 14px; border: 1.5px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+}
+.theme-opt.active { border-color: var(--primary); background: var(--primary-soft); }
+.theme-opt b { display: block; font-size: 15px; }
+.theme-opt small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.theme-swatches { display: flex; gap: 4px; align-items: center; }
+.theme-swatches span { width: 16px; height: 28px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.18); }
+.theme-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; background: var(--primary); color: var(--primary-ink); }
+
+/* Velvet & Dark theme polish (pure visual, identical UI/UX to Mud Lab) */
+:root[data-theme="velvet"] body {
+  background:
+    radial-gradient(900px 520px at 14% -8%, rgba(224, 108, 168, 0.14), transparent 62%),
+    radial-gradient(760px 460px at 90% 8%, rgba(139, 92, 246, 0.11), transparent 60%),
+    var(--bg);
+}
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(900px 520px at 14% -8%, rgba(56, 189, 248, 0.09), transparent 62%),
+    radial-gradient(760px 460px at 90% 8%, rgba(16, 185, 129, 0.06), transparent 60%),
+    var(--bg);
+}
+:root[data-theme="velvet"] .appbar,
+:root[data-theme="velvet"] .tabbar {
+  background: rgba(29, 16, 33, 0.92);
+  backdrop-filter: blur(14px);
+}
+:root[data-theme="dark"] .appbar,
+:root[data-theme="dark"] .tabbar {
+  background: rgba(17, 24, 36, 0.92);
+  backdrop-filter: blur(14px);
+}
+:root[data-theme="velvet"] .brand-mark-img {
+  display: inline-block; width: 38px; height: 38px; border-radius: 10px;
+  object-fit: cover; vertical-align: middle; margin-inline-end: 8px;
+  border: 1.5px solid var(--primary);
+}
+.brand-mark {
+  background: linear-gradient(135deg, #e06ca8, #9d4edd);
+  color: #fff;
+}
+:root[data-theme="velvet"] .hero-card {
+  background: linear-gradient(135deg, #2b1533 0%, #3d183b 52%, #24102b 100%);
+  color: var(--text);
+  border: 1px solid #52295a;
+}
+:root[data-theme="dark"] .hero-card {
+  background: linear-gradient(135deg, #131f30 0%, #162a3d 55%, #111824 100%);
+  border-color: #293d57;
+}
+:root[data-theme="velvet"] .hero-card .btn { background: var(--primary); color: var(--primary-ink); }
+:root[data-theme="velvet"] .hero-card .btn.ghost { background: rgba(255, 255, 255, 0.04); color: var(--text); border-color: rgba(246, 236, 243, 0.28); }
+:root[data-theme="dark"] .hero-card .btn.ghost { background: rgba(255, 255, 255, 0.03); border-color: rgba(237, 242, 247, 0.24); }
+:root[data-theme="velvet"] input[type="search"],
+:root[data-theme="velvet"] input[type="text"],
+:root[data-theme="velvet"] input[type="number"],
+:root[data-theme="velvet"] input[type="date"],
+:root[data-theme="velvet"] input[type="month"],
+:root[data-theme="velvet"] input[type="tel"],
+:root[data-theme="velvet"] input[type="password"],
+:root[data-theme="velvet"] select,
+:root[data-theme="velvet"] textarea { background: #150b19; }
+:root[data-theme="dark"] input[type="search"],
+:root[data-theme="dark"] input[type="text"],
+:root[data-theme="dark"] input[type="number"],
+:root[data-theme="dark"] input[type="date"],
+:root[data-theme="dark"] input[type="month"],
+:root[data-theme="dark"] input[type="tel"],
+:root[data-theme="dark"] input[type="password"],
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea { background: #0d131d; }
+:root[data-theme="velvet"] .sheet,
+:root[data-theme="dark"] .sheet { border: 1px solid var(--border); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6); }
+
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+  .appbar, .tabbar, .btn, .chip, .tab { -webkit-user-select: none; user-select: none; }
+}
+.credit { text-align: center; font-size: 12.5px; color: var(--muted); padding: 12px 0 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Navigation: bottom tab bar on phones, left sidebar on laptops -->
+  <nav class="tabbar" aria-label="Main">
+    <div class="brand">
+      <img src="./icons/icon-192.png" alt="71 HOME" class="brand-mark-img" /><b id="brandName">71 HOME</b>
+      <small id="brandSub">Building &amp; Neighbor Bills</small>
+      <small id="brandCredit" style="margin-top:2px;color:var(--primary);font-weight:600">Designed by Mohamed Atta</small>
+    </div>
+    <a class="tab" href="#home" data-tab="home">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+      <span data-i18n="tabHome">Home</span>
+    </a>
+    <a class="tab" href="#bills" data-tab="bills">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><span class="tab-dot" id="billsDot" hidden></span></span>
+      <span data-i18n="tabBills">Bills</span>
+    </a>
+    <a class="tab" href="#alerts" data-tab="alerts">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="tab-dot" id="alertsDot" hidden></span></span>
+      <span data-i18n="tabAlerts">Alerts</span>
+    </a>
+    <a class="tab" href="#neighbors" data-tab="neighbors">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M9 17h6"/></svg></span>
+      <span data-i18n="tabNeighbors">Neighbors</span>
+    </a>
+    <a class="tab" href="#settings" data-tab="settings">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+      <span data-i18n="tabSettings">Owner</span>
+    </a>
+  </nav>
+
+  <div class="app-col">
+    <header class="appbar">
+      <button type="button" class="icon-btn" id="backBtn" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="appbar-title"><b id="viewTitle">71 HOME</b><small id="viewSub">Designed by Mohamed Atta</small></div>
+      <button type="button" class="role-pill" id="rolePill">Apt ?</button>
+      <button type="button" class="lang-pill" id="langBtn" title="Switch Arabic / English">عربي</button>
+      <button type="button" class="icon-btn" id="refreshBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </header>
+
+    <main id="views">
+      <section class="view" data-view="home" id="view-home"></section>
+      <section class="view" data-view="bills" id="view-bills"></section>
+      <section class="view" data-view="bill" id="view-bill"></section>
+      <section class="view" data-view="alerts" id="view-alerts"></section>
+      <section class="view" data-view="neighbors" id="view-neighbors"></section>
+      <section class="view" data-view="settings" id="view-settings"></section>
+    </main>
+  </div>
+</div>
+
+<div id="overlayRoot"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const store = {
+    get(k, fallback = null) {
+      try { const v = localStorage.getItem("home71." + k); return v === null ? fallback : JSON.parse(v); }
+      catch { return fallback; }
+    },
+    set(k, v) {
+      try { localStorage.setItem("home71." + k, JSON.stringify(v)); } catch {}
+    },
+    del(k) {
+      try { localStorage.removeItem("home71." + k); } catch {}
+    }
+  };
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // ---------- Categories ----------
+  const CATEGORIES = [
+    { id: "electricity", icon: "⚡", en: "Electricity", ar: "كهرباء" },
+    { id: "water", icon: "💧", en: "Water", ar: "مياه" },
+    { id: "gas", icon: "🔥", en: "Gas", ar: "غاز" },
+    { id: "maintenance", icon: "🛗", en: "Maintenance & Elevator", ar: "صيانة وأسانسير" },
+    { id: "doorman", icon: "🧹", en: "Doorman & Cleaning", ar: "بواب ونظافة" },
+    { id: "internet", icon: "🌐", en: "Shared Internet", ar: "إنترنت مشترك" },
+    { id: "garage", icon: "🚗", en: "Garage", ar: "جراج" },
+    { id: "other", icon: "🧾", en: "Other", ar: "أخرى" },
+  ];
+
+  // ---------- Bilingual UI Dictionary ----------
+  const I18N = {
+    en: {
+      appName: "71 HOME",
+      tabHome: "Home",
+      tabBills: "Bills",
+      tabAlerts: "Alerts",
+      tabNeighbors: "Neighbors",
+      tabSettings: "Owner",
+      ownerMode: "Owner Mode",
+      pickApt: "Pick Apt",
+      aptPrefix: "Apt",
+      floorPrefix: "Floor",
+      all: "All",
+      unpaid: "Unpaid",
+      partial: "Partial",
+      pending_confirm: "Pending Review",
+      paid: "Paid",
+      overdue: "Due",
+      heroOwnerTitle: "Owner Control Center",
+      heroOwnerDesc: "Create & edit bills, manage advance deposits, track payments, and push instant alerts.",
+      heroNeighborTitle: "Your Building Bills",
+      heroAllPaid: "All Caught Up!",
+      heroTotalDue: "Total Due for Apt",
+      netToPayLbl: "Net to Pay",
+      billsDueLbl: "Bills Due",
+      depositLbl: "Deposit",
+      depositCreditLbl: "Credit Balance",
+      depositsHeldLbl: "Deposits Held",
+      netBalanceLbl: "Net Balance",
+      settledLbl: "Settled",
+      partialPaidLbl: "Paid so far",
+      remainingLbl: "Remaining",
+      editBillBtn: "Edit Bill",
+      editShareBtn: "Edit Amount",
+      useDepositBtn: "Use Deposit",
+      manageDepositBtn: "Deposit",
+      depositBalanceLbl: "Advance Deposit Balance",
+      depositNoteLbl: "Deposit / Balance Note",
+      depositModeAdd: "+ Add Deposit Paid",
+      depositModeDeduct: "- Deduct",
+      depositModeSet: "Set Exact Balance",
+      depositAmountLbl: "Amount",
+      autoDeductDepositLbl: "Auto-deduct from apartments' advance deposits",
+      amountToPayLbl: "Share Amount to Pay",
+      paidSoFarLbl: "Paid So Far",
+      statusLbl: "Status",
+      refNoteLbl: "Payment / Reference Note",
+      apartmentsMenuTitle: "Apartments",
+      tapToEditApt: "Tap any bubble to edit name or balance",
+      tapToSelectApt: "Tap your apartment",
+      aptNameOrNumLbl: "Apartment Name / #",
+      residentOptLbl: "Resident Name (optional)",
+      redivideEqualBtn: "Divide Equally",
+      eachAptWord: "each",
+      perAptSummary: "divided equally",
+      addAptShort: "Add Apt",
+      totalUnpaidAllBills: "Debit (Unpaid Bills)",
+      unpaidBillsListTitle: "Unpaid Bills Breakdown",
+      debitShort: "Debit",
+      creditShort: "Credit",
+      ownerPhotoLbl: "Apartment Owner Photo",
+      uploadPhotoBtn: "Choose / Take Photo",
+      removePhotoBtn: "Remove Photo",
+      billSendWaLbl: "Open WhatsApp alerts for all apartments right after saving",
+      waBlastTitle: "Send WhatsApp Alerts",
+      waSendGroupBtn: "Share Bill Summary to Building Group",
+      waSendEachTitle: "Send Individually to Each Apartment",
+      waSendOneBtn: "Send",
+      waSentDoneBtn: "Sent ✓",
+      waAllBtn: "WhatsApp All",
+      noPhoneHint: "No WhatsApp #",
+      editAptAndPhotoBtn: "Edit Name / Photo",
+      openBillWord: "Open Bill",
+      newBillBtn: "+ New Bill",
+      sendAlertBtn: "Send Alert",
+      viewMyBills: "View Unpaid Bills",
+      enablePushBtn: "Enable Alerts",
+      pushActive: "Push Active",
+      pushOff: "Push Off",
+      installTitleIos: "Install on iPhone for Push Alerts",
+      installBodyIos: "In Safari tap Share (↑) → Add to Home Screen, then open the installed icon and tap Enable Alerts.",
+      installTitleAndroid: "Install App & Enable Push Alerts",
+      installBodyAndroid: "Tap Install / Add to Home Screen, then allow notifications so bill alerts reach this phone.",
+      installBtn: "Install",
+      categoriesTitle: "Bill Categories",
+      recentBillsTitle: "Bills Requiring Action",
+      recentAlertsTitle: "Latest Alerts",
+      seeAll: "See all",
+      searchBillsPlaceholder: "Search bill title, month, or notes...",
+      noBillsFound: "No bills match this filter.",
+      billTotal: "Total",
+      billYourShare: "Your Share",
+      billCollected: "Collected",
+      billDueDate: "Due",
+      billSplitEqual: "Equal Split",
+      billSplitCustom: "Custom Split",
+      paymentInstructions: "How to Pay",
+      iPaidBtn: "I Paid — Notify Owner",
+      alreadyReported: "Reported paid — waiting for owner confirmation",
+      paidThanks: "Marked as Paid — Thank you!",
+      refPromptPlaceholder: "Transfer ref / InstaPay / Cash note (optional)",
+      apartmentShares: "Apartment Breakdown",
+      markPaid: "Mark Paid",
+      markUnpaid: "Mark Unpaid",
+      confirmPaid: "Confirm Paid",
+      pushRemindUnpaid: "Push Remind Unpaid",
+      waRemind: "WhatsApp",
+      deleteBill: "Delete Bill",
+      alertComposerTitle: "Send Notification to Neighbors",
+      alertTargetAll: "All Neighbors",
+      alertTargetUnpaid: "All Unpaid Only",
+      alertTargetSelect: "Pick Apartments",
+      alertTitleLbl: "Notification Title",
+      alertBodyLbl: "Message",
+      alertTypeLbl: "Alert Type",
+      alertTypeReminder: "Bill Reminder",
+      alertTypeDue: "New Bill Due",
+      alertTypeUrgent: "Urgent Notice",
+      alertTypeAnnounce: "Announcement",
+      sendPushNowBtn: "Send Push Notification Now",
+      copyWaBtn: "Copy for WhatsApp",
+      alertFeedTitle: "Alerts & Announcements",
+      markAllRead: "Mark all read",
+      noAlerts: "No alerts yet.",
+      selectMyAptTitle: "Which apartment are you in?",
+      selectMyAptDesc: "Tap your apartment so you only see your share and receive your bill notifications.",
+      thisIsMe: "This is my apartment",
+      myAptBadge: "My Apartment",
+      addUnitBtn: "+ Add Apartment",
+      shareInviteBtn: "Invite Neighbors",
+      ownerUnlockTitle: "Owner Access",
+      ownerUnlockDesc: "Enter your Owner PIN to add bills, mark payments, edit apartments, and send push alerts.",
+      defaultPinHint: "First-time default PIN is 1234 — change it right after unlocking.",
+      enterPinLbl: "Owner PIN",
+      unlockBtn: "Unlock Owner Mode",
+      lockBtn: "Lock Owner Mode (Switch to Neighbor)",
+      buildingSettingsTitle: "Building & Payment Settings",
+      buildingEnLbl: "Building Name (English)",
+      buildingArLbl: "Building Name (Arabic)",
+      currencyEnLbl: "Currency (EN)",
+      currencyArLbl: "Currency (AR)",
+      payInfoEnLbl: "Payment Info (EN — InstaPay / Cash)",
+      payInfoArLbl: "Payment Info (AR — إنستاباي / كاش)",
+      newPinLbl: "New Owner PIN (leave blank to keep current)",
+      saveSettingsBtn: "Save Settings",
+      pushDiagTitle: "Phone Notifications (iPhone PWA & Android)",
+      pushDiagDesc: "Works on iPhone (iOS 16.4+ when added to Home Screen) and Android Chrome.",
+      testPushBtn: "Send Test Notification to This Phone",
+      disablePushBtn: "Disable Push on This Phone",
+      themeAppearance: "Theme Mode (Velvet / Dark / White)",
+      themeVelvet: "Velvet",
+      themeDark: "Dark",
+      themeWhite: "White",
+      clearAllBillsBtn: "Delete All Bills (Start Fresh)",
+      confirmClearAllBills: "Delete ALL bills from the app and start fresh?",
+      noBillsYetHint: "No bills yet — tap + New Bill to create and send to all neighbors.",
+      exportBackupBtn: "Export Building Backup (JSON)",
+      demoBanner: "Offline / Local Preview Mode — deploy to Netlify for live multi-phone sync & real Web Push.",
+      cloudSynced: "Live Cloud Synced",
+      savedToast: "Saved!",
+      pushSentToast: "Push sent to",
+      devicesWord: "device(s)",
+      confirmDelete: "Delete this item?",
+      save: "Save",
+      cancel: "Cancel",
+      edit: "Edit",
+      del: "Delete",
+      close: "Close",
+      done: "Done",
+      aptNumLbl: "Apartment #",
+      floorLbl: "Floor",
+      residentLbl: "Resident Name",
+      phoneLbl: "WhatsApp / Phone (e.g. 2010...)",
+      billTitleLbl: "Bill Title (e.g. Nov Electricity)",
+      billMonthLbl: "Month",
+      billTotalLbl: "Total Amount",
+      billCatLbl: "Category",
+      billDueLbl: "Due Date",
+      billNotesLbl: "Notes (optional)",
+      billSendPushLbl: "Send instant Push Notification to included apartments",
+      splitEqualLbl: "Split Equally",
+      splitCustomLbl: "Custom per Apartment",
+      includeApt: "Include",
+      pushActiveTag: "Push ON",
+      pushOffTag: "No Push",
+      targetAllLabel: "All",
+      targetUnpaidLabel: "Unpaid",
+      targetCustomLabel: "Selected",
+      totalDueWord: "Due:",
+      shareInviteTextTitle: "Share with Neighbors",
+      shareInviteStep1: "Send your site link on the building WhatsApp group.",
+      shareInviteStep2: "iPhone neighbors: open in Safari → Share → Add to Home Screen → Allow Notifications.",
+      shareInviteStep3: "Android neighbors: open in Chrome → Install App → Allow Notifications.",
+      copyLinkBtn: "Copy App Link",
+      shareWhatsAppBtn: "Send Invite on WhatsApp",
+      designedBy: "Designed by Mohamed Atta",
+    },
+    ar: {
+      appName: "71 HOME",
+      tabHome: "الرئيسية",
+      tabBills: "الفواتير",
+      tabAlerts: "التنبيهات",
+      tabNeighbors: "الشقق",
+      tabSettings: "المالك",
+      ownerMode: "وضع المالك",
+      pickApt: "اختر شقتك",
+      aptPrefix: "شقة",
+      floorPrefix: "الدور",
+      all: "الكل",
+      unpaid: "غير مدفوع",
+      partial: "مدفوع جزئياً",
+      pending_confirm: "بانتظار التأكيد",
+      paid: "تم الدفع",
+      overdue: "مستحق",
+      heroOwnerTitle: "لوحة تحكم المالك",
+      heroOwnerDesc: "أضف وعدّل الفواتير، أدر رصيد المقدمات لكل شقة، وأرسل إشعارات فورية للآيفون والأندرويد.",
+      heroNeighborTitle: "فواتير العمارة",
+      heroAllPaid: "لا توجد متأخرات عليك!",
+      heroTotalDue: "إجمالي المستحق على شقة",
+      netToPayLbl: "الصافي المطلوب دفعه",
+      billsDueLbl: "إجمالي الفواتير",
+      depositLbl: "رصيد مقدم",
+      depositCreditLbl: "رصيد متبقي لك",
+      depositsHeldLbl: "إجمالي المقدمات",
+      netBalanceLbl: "الصافي",
+      settledLbl: "خالص",
+      partialPaidLbl: "المدفوع",
+      remainingLbl: "المتبقي",
+      editBillBtn: "تعديل الفاتورة",
+      editShareBtn: "تعديل المبلغ",
+      useDepositBtn: "خصم من المقدم",
+      manageDepositBtn: "المقدم / الرصيد",
+      depositBalanceLbl: "رصيد المقدم / التأمين المدفوع مسبقاً",
+      depositNoteLbl: "ملاحظة الرصيد / المقدم",
+      depositModeAdd: "+ إضافة مبلغ مقدم",
+      depositModeDeduct: "- خصم مبلغ",
+      depositModeSet: "تحديد الرصيد بالضبط",
+      depositAmountLbl: "المبلغ",
+      autoDeductDepositLbl: "خصم تلقائي من رصيد المقدم للشقق",
+      amountToPayLbl: "المبلغ المطلوب من الشقة",
+      paidSoFarLbl: "المدفوع حتى الآن",
+      statusLbl: "الحالة",
+      refNoteLbl: "ملاحظة / رقم التحويل",
+      apartmentsMenuTitle: "الشقق",
+      tapToEditApt: "اضغط على أي شقة لتعديل الاسم أو الرصيد",
+      tapToSelectApt: "اضغط لاختيار شقتك",
+      aptNameOrNumLbl: "اسم أو رقم الشقة",
+      residentOptLbl: "اسم الساكن (اختياري)",
+      redivideEqualBtn: "تقسيم بالتساوي",
+      eachAptWord: "لكل شقة",
+      perAptSummary: "مقسمة بالتساوي على",
+      addAptShort: "إضافة شقة",
+      totalUnpaidAllBills: "مدين (فواتير غير مدفوعة)",
+      unpaidBillsListTitle: "تفاصيل الفواتير غير المدفوعة",
+      debitShort: "مدين",
+      creditShort: "دائن",
+      ownerPhotoLbl: "صورة صاحب الشقة",
+      uploadPhotoBtn: "اختيار / التقاط صورة",
+      removePhotoBtn: "حذف الصورة",
+      billSendWaLbl: "فتح إرسال تنبيهات الواتساب لكل الشقق فور الحفظ",
+      waBlastTitle: "إرسال تنبيهات الواتساب",
+      waSendGroupBtn: "مشاركة ملخص الفاتورة في جروب العمارة",
+      waSendEachTitle: "إرسال رسالة لكل شقة على حدة",
+      waSendOneBtn: "إرسال",
+      waSentDoneBtn: "تم الإرسال ✓",
+      waAllBtn: "واتساب للكل",
+      noPhoneHint: "بدون رقم",
+      editAptAndPhotoBtn: "تعديل الاسم والصورة",
+      openBillWord: "فتح الفاتورة",
+      newBillBtn: "+ فاتورة جديدة",
+      sendAlertBtn: "إرسال تنبيه",
+      viewMyBills: "عرض الفواتير المستحقة",
+      enablePushBtn: "تفعيل الإشعارات",
+      pushActive: "الإشعارات مفعلة",
+      pushOff: "الإشعارات مغلقة",
+      installTitleIos: "ثبّت التطبيق على الآيفون لاستلام الإشعارات",
+      installBodyIos: "من سفاري اضغط مشاركة (↑) ← إضافة إلى الشاشة الرئيسية، ثم افتح الأيقونة واضغط تفعيل الإشعارات.",
+      installTitleAndroid: "تثبيت التطبيق وتفعيل الإشعارات",
+      installBodyAndroid: "اضغط تثبيت / إضافة للشاشة الرئيسية ثم اسمح بالإشعارات لتصلك تنبيهات الفواتير فوراً.",
+      installBtn: "تثبيت",
+      categoriesTitle: "أنواع الفواتير",
+      recentBillsTitle: "فواتير تحتاج متابعة",
+      recentAlertsTitle: "أحدث التنبيهات",
+      seeAll: "عرض الكل",
+      searchBillsPlaceholder: "ابحث باسم الفاتورة أو الشهر...",
+      noBillsFound: "لا توجد فواتير مطابقة.",
+      billTotal: "الإجمالي",
+      billYourShare: "حصتك",
+      billCollected: "المُحصّل",
+      billDueDate: "الاستحقاق",
+      billSplitEqual: "تقسيم بالتساوي",
+      billSplitCustom: "مبالغ مخصصة",
+      paymentInstructions: "طريقة السداد",
+      iPaidBtn: "تم الدفع — إشعار المالك",
+      alreadyReported: "تم الإبلاغ عن الدفع — بانتظار تأكيد المالك",
+      paidThanks: "تم التأكيد — شكراً لك!",
+      refPromptPlaceholder: "رقم التحويل / إنستاباي / ملاحظة (اختياري)",
+      apartmentShares: "توزيع الفاتورة على الشقق",
+      markPaid: "تأكيد الدفع",
+      markUnpaid: "تعيين غير مدفوع",
+      confirmPaid: "اعتماد الدفع",
+      pushRemindUnpaid: "إشعار للمتأخرين",
+      waRemind: "واتساب",
+      deleteBill: "حذف الفاتورة",
+      alertComposerTitle: "إرسال إشعار وتنبيه للجيران",
+      alertTargetAll: "كل الجيران",
+      alertTargetUnpaid: "المتأخرين عن الدفع فقط",
+      alertTargetSelect: "شقق محددة",
+      alertTitleLbl: "عنوان الإشعار",
+      alertBodyLbl: "نص الرسالة",
+      alertTypeLbl: "نوع التنبيه",
+      alertTypeReminder: "تذكير بالدفع",
+      alertTypeDue: "فاتورة جديدة",
+      alertTypeUrgent: "تنبيه هام",
+      alertTypeAnnounce: "إعلان عام",
+      sendPushNowBtn: "إرسال إشعار فوري الآن",
+      copyWaBtn: "نسخ للواتساب",
+      alertFeedTitle: "سجل التنبيهات والإعلانات",
+      markAllRead: "تحديد الكل كمقروء",
+      noAlerts: "لا توجد تنبيهات حالياً.",
+      selectMyAptTitle: "اختر رقم شقتك",
+      selectMyAptDesc: "حدد شقتك لمتابعة حصتك من الفواتير واستلام إشعارات السداد الخاصة بك.",
+      thisIsMe: "هذه شقتي",
+      myAptBadge: "شقتي",
+      addUnitBtn: "+ إضافة شقة",
+      shareInviteBtn: "دعوة الجيران",
+      ownerUnlockTitle: "دخول المالك",
+      ownerUnlockDesc: "أدخل الرقم السري للمالك لإضافة الفواتير وتأكيد الدفع وإرسال الإشعارات.",
+      defaultPinHint: "الرقم السري الافتراضي هو 1234 — يُنصح بتغييره بعد الدخول.",
+      enterPinLbl: "الرقم السري (PIN)",
+      unlockBtn: "فتح وضع المالك",
+      lockBtn: "قفل وضع المالك (العودة كجار)",
+      buildingSettingsTitle: "إعدادات العمارة والدفع",
+      buildingEnLbl: "اسم العمارة (إنجليزي)",
+      buildingArLbl: "اسم العمارة (عربي)",
+      currencyEnLbl: "العملة (إنجليزي)",
+      currencyArLbl: "العملة (عربي)",
+      payInfoEnLbl: "بيانات السداد (إنجليزي)",
+      payInfoArLbl: "بيانات السداد (عربي — إنستاباي / كاش)",
+      newPinLbl: "رقم سري جديد (اتركه فارغاً للإبقاء على الحالي)",
+      saveSettingsBtn: "حفظ الإعدادات",
+      pushDiagTitle: "إشعارات الهاتف (آيفون PWA وأندرويد)",
+      pushDiagDesc: "تعمل على آيفون (iOS 16.4+ بعد الإضافة للشاشة الرئيسية) وعلى متصفح كروم للأندرويد.",
+      testPushBtn: "إرسال إشعار تجريبي لهذا الهاتف",
+      disablePushBtn: "إيقاف الإشعارات على هذا الهاتف",
+      themeAppearance: "وضع الألوان (مخملي / داكن / أبيض)",
+      themeVelvet: "مخملي",
+      themeDark: "داكن",
+      themeWhite: "أبيض",
+      clearAllBillsBtn: "حذف كل الفواتير (بدء جديد)",
+      confirmClearAllBills: "هل تريد حذف جميع الفواتير من التطبيق والبدء من جديد؟",
+      noBillsYetHint: "لا توجد فواتير حالياً — اضغط + فاتورة جديدة لإرسالها لكل الجيران.",
+      exportBackupBtn: "تصدير نسخة احتياطية (JSON)",
+      demoBanner: "وضع المعاينة المحلي — ارفع المشروع على Netlify لتفعيل المزامنة والإشعارات الحقيقية.",
+      cloudSynced: "متصل بالسحابة",
+      savedToast: "تم الحفظ!",
+      pushSentToast: "تم إرسال الإشعار إلى",
+      devicesWord: "جهاز",
+      confirmDelete: "هل تريد الحذف؟",
+      save: "حفظ",
+      cancel: "إلغاء",
+      edit: "تعديل",
+      del: "حذف",
+      close: "إغلاق",
+      done: "تم",
+      aptNumLbl: "رقم الشقة",
+      floorLbl: "الدور",
+      residentLbl: "اسم الساكن",
+      phoneLbl: "رقم الواتساب (مثال: 2010...)",
+      billTitleLbl: "عنوان الفاتورة (مثال: كهرباء السلم)",
+      billMonthLbl: "الشهر",
+      billTotalLbl: "إجمالي المبلغ",
+      billCatLbl: "التصنيف",
+      billDueLbl: "آخر موعد للسداد",
+      billNotesLbl: "ملاحظات (اختياري)",
+      billSendPushLbl: "إرسال إشعار فوري للشقق المشمولة",
+      splitEqualLbl: "تقسيم بالتساوي",
+      splitCustomLbl: "تحديد مبلغ لكل شقة",
+      includeApt: "مشمول",
+      pushActiveTag: "الإشعارات مفعلة",
+      pushOffTag: "بدون إشعارات",
+      targetAllLabel: "الكل",
+      targetUnpaidLabel: "المتأخرين",
+      targetCustomLabel: "محدد",
+      totalDueWord: "المستحق:",
+      shareInviteTextTitle: "مشاركة التطبيق مع الجيران",
+      shareInviteStep1: "أرسل رابط التطبيق على جروب الواتساب الخاص بالعمارة.",
+      shareInviteStep2: "لأجهزة آيفون: افتح الرابط في Safari ← مشاركة ← إضافة للشاشة الرئيسية ← السماح بالإشعارات.",
+      shareInviteStep3: "لأجهزة أندرويد: افتح الرابط في Chrome ← تثبيت التطبيق ← السماح بالإشعارات.",
+      copyLinkBtn: "نسخ رابط التطبيق",
+      shareWhatsAppBtn: "إرسال الدعوة على واتساب",
+      designedBy: "تصميم محمد عطا",
+    }
+  };
+
+  // ---------- Default Local Fallback Data ----------
+  function fallbackData() {
+    const now = new Date().toISOString();
+    const month = now.slice(0, 7);
+    const due = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    return {
+      cloud: false,
+      isOwner: false,
+      config: {
+        buildingNameEn: "71 HOME",
+        buildingNameAr: "71 HOME — عمارة 71",
+        currencyEn: "EGP",
+        currencyAr: "ج.م",
+        paymentInfoEn: "InstaPay / Vodafone Cash: 0100-000-0000 • Or cash at Apt 1",
+        paymentInfoAr: "إنستاباي / فودافون كاش: 01000000000 • أو نقداً في شقة 1",
+        mustChangePin: true,
+      },
+      units: [
+        { id: "u1", aptNumber: "1", floor: "1", name: "Building Owner (Apt 1)", phone: "201000000001", photo: "", active: true, depositBalance: 0, depositNote: "" },
+        { id: "u2", aptNumber: "2", floor: "1", name: "Ahmed Hassan", phone: "201000000002", photo: "", active: true, depositBalance: 0, depositNote: "" },
+        { id: "u3", aptNumber: "3", floor: "2", name: "Mahmoud Ali", phone: "201000000003", photo: "", active: true, depositBalance: 0, depositNote: "" },
+        { id: "u4", aptNumber: "4", floor: "2", name: "Youssef Ibrahim", phone: "201000000004", photo: "", active: true, depositBalance: 0, depositNote: "" },
+        { id: "u5", aptNumber: "5", floor: "3", name: "Tarek Mansour", phone: "201000000005", photo: "", active: true, depositBalance: 0, depositNote: "" },
+        { id: "u6", aptNumber: "6", floor: "3", name: "Khaled Samir", phone: "201000000006", photo: "", active: true, depositBalance: 0, depositNote: "" },
+      ],
+      bills: [],
+      alerts: [
+        {
+          id: "a-welcome", type: "announcement",
+          title: "Welcome to 71 HOME / أهلاً بكم في 71 HOME",
+          body: "Select your apartment and tap Enable Alerts so you receive instant notifications for electricity, water, and building bills.",
+          targetType: "all", targetUnitIds: [], createdAt: now
+        }
+      ],
+      vapidPublicKey: "",
+      pushUnitCounts: {},
+      ownerPushCount: 0,
+    };
+  }
+
+  // ---------- App State ----------
+  let lang = store.get("lang", "en") === "ar" ? "ar" : "en";
+  let myUnitId = store.get("unitId", "");
+  let ownerToken = store.get("ownerToken", "");
+  let localPreviewAsNeighbor = Boolean(store.get("localNeighborPreview", false));
+  let readAlertIds = new Set(store.get("readAlerts", []));
+  let installPromptEvent = null;
+  let state = store.get("cachedState", null) || fallbackData();
+  if (!store.get("freshResetV3", false)) {
+    state.bills = [];
+    if (Array.isArray(state.units)) {
+      state.units = state.units.map((u) => u.id === "u2" && u.depositNote === "Advance deposit paid" ? { ...u, depositBalance: 0, depositNote: "" } : u);
+    }
+    store.set("cachedState", state);
+    store.set("freshResetV3", true);
+  }
+  let billsFilter = "all";
+  let billsCat = "all";
+  let billsSearch = "";
+  let cachedPushSub = null;
+  let overlays = [];
+  let toastTimer = null;
+
+  function t(key) {
+    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  }
+  function catObj(id) {
+    return CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+  }
+  function catLabel(id) {
+    const c = catObj(id);
+    return lang === "ar" ? c.ar : c.en;
+  }
+  function currency() {
+    return lang === "ar" ? (state.config.currencyAr || "ج.م") : (state.config.currencyEn || "EGP");
+  }
+  function buildingName() {
+    return lang === "ar" ? (state.config.buildingNameAr || "71 HOME — عمارة 71") : (state.config.buildingNameEn || "71 HOME");
+  }
+  function payInfo() {
+    return lang === "ar" ? state.config.paymentInfoAr : state.config.paymentInfoEn;
+  }
+  function fmtMoney(n) {
+    const val = Math.round((Number(n) || 0) * 100) / 100;
+    return `${val.toLocaleString(lang === "ar" ? "ar-EG" : "en-US")} ${currency()}`;
+  }
+  function fmtDate(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US", { month: "short", day: "numeric" });
+    } catch { return iso; }
+  }
+  function isOwnerMode() {
+    if (state.cloud) return Boolean(ownerToken && state.isOwner);
+    return !localPreviewAsNeighbor;
+  }
+
+  // ---------- Toast & Overlays ----------
+  function toast(msg, actionLabel, onAction) {
+    const el = $("#toast");
+    el.innerHTML = `<span>${esc(msg)}</span>`;
+    if (actionLabel && onAction) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-sm btn-primary";
+      btn.textContent = actionLabel;
+      btn.onclick = () => { el.hidden = true; onAction(); };
+      el.appendChild(btn);
+    }
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
+  }
+
+  function openOverlay(el) {
+    $("#overlayRoot").appendChild(el);
+    overlays.push(el);
+  }
+  function closeOverlay() {
+    const el = overlays.pop();
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+  function bindSheetBackdrop(back, allowBackdropClose) {
+    const sheet = back.querySelector(".sheet");
+    if (sheet) {
+      sheet.addEventListener("pointerdown", (e) => e.stopPropagation());
+      sheet.addEventListener("mousedown", (e) => e.stopPropagation());
+      sheet.addEventListener("click", (e) => e.stopPropagation());
+    }
+    if (!allowBackdropClose) return;
+    let downOnBackdrop = false;
+    back.addEventListener("pointerdown", (e) => {
+      downOnBackdrop = (e.target === back);
+    });
+    back.addEventListener("click", (e) => {
+      if (allowBackdropClose && downOnBackdrop && e.target === back) closeOverlay();
+      downOnBackdrop = false;
+    });
+  }
+
+  // ---------- API Client with Offline/Local Fallback ----------
+  async function apiFetch(path, options = {}) {
+    const headers = { "content-type": "application/json", ...(options.headers || {}) };
+    if (ownerToken) headers["authorization"] = `Bearer ${ownerToken}`;
+    const res = await fetch(path, { ...options, headers, cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function refreshState(silent = true) {
+    try {
+      const data = await apiFetch("/api/state", { method: "GET" });
+      if (data && data.ok) {
+        state = data;
+        if (ownerToken && !data.isOwner) {
+          ownerToken = "";
+          store.del("ownerToken");
+        }
+        store.set("cachedState", state);
+        if (!myUnitId && state.units.length) {
+          myUnitId = state.units[0].id;
+          store.set("unitId", myUnitId);
+        }
+        renderChrome();
+        route();
+        if (!silent) toast(t("cloudSynced"));
+        return true;
+      }
+    } catch {
+      state.cloud = false;
+      if (!myUnitId && state.units.length) {
+        myUnitId = state.units[0].id;
+        store.set("unitId", myUnitId);
+      }
+      renderChrome();
+      route();
+    }
+    return false;
+  }
+
+  function saveLocalDemoState() {
+    store.set("cachedState", state);
+    renderChrome();
+    route();
+  }
+
+  // ---------- Web Push Helpers ----------
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  function isIosDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  function isStandalonePwa() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+  function pushSupported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+
+  async function getActiveSubscription() {
+    if (!pushSupported()) return null;
+    if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      return null;
+    }
+    try {
+      const regPromise = navigator.serviceWorker.getRegistration("./");
+      const reg = await Promise.race([
+        regPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 350))
+      ]);
+      if (!reg || !reg.pushManager) return null;
+      cachedPushSub = await reg.pushManager.getSubscription();
+      return cachedPushSub;
+    } catch { return null; }
+  }
+
+  function refreshPushSubState() {
+    const prev = Boolean(cachedPushSub);
+    getActiveSubscription().then((sub) => {
+      cachedPushSub = sub;
+      if (Boolean(sub) !== prev) {
+        const curHash = (location.hash || "#home").replace(/^#/, "").split("/")[0];
+        if (curHash === "home") renderHome();
+        else if (curHash === "settings") renderSettings();
+      }
+    }).catch(() => {});
+  }
+
+  async function enablePushForCurrentDevice(forceRole) {
+    if (isIosDevice() && !isStandalonePwa()) {
+      toast(t("installBodyIos"));
+      return false;
+    }
+    if (!pushSupported()) {
+      toast(lang === "ar" ? "المتصفح لا يدعم الإشعارات الفورية هنا" : "Push notifications are not supported in this browser context.");
+      return false;
+    }
+    if (!state.cloud || !state.vapidPublicKey) {
+      toast(t("demoBanner"));
+      return false;
+    }
+    const role = forceRole || (isOwnerMode() ? "owner" : "neighbor");
+    if (role === "neighbor" && !myUnitId) {
+      toast(t("selectMyAptTitle"));
+      go("neighbors");
+      return false;
+    }
+
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        toast(lang === "ar" ? "تم رفض إذن الإشعارات" : "Notification permission denied.");
+        return false;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey)
+        });
+      }
+      const subJson = sub.toJSON();
+      await apiFetch("/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          subscription: subJson,
+          unitId: role === "owner" ? "__owner__" : myUnitId,
+          role,
+          deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Desktop/Web")
+        })
+      });
+      await refreshState(true);
+      toast(t("pushActive"));
+      return true;
+    } catch (e) {
+      toast(e.message || "Failed to enable notifications");
+      return false;
+    }
+  }
+
+  async function syncExistingPushUnit() {
+    const sub = await getActiveSubscription();
+    if (!sub || !state.cloud) return;
+    const role = isOwnerMode() ? "owner" : "neighbor";
+    try {
+      await apiFetch("/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          unitId: role === "owner" ? "__owner__" : myUnitId,
+          role,
+          deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Web")
+        })
+      });
+      await refreshState(true);
+    } catch {}
+  }
+
+  async function disablePushForCurrentDevice() {
+    const sub = await getActiveSubscription();
+    if (!sub) return;
+    try {
+      if (state.cloud) {
+        await apiFetch("/api/push/unsubscribe", {
+          method: "POST",
+          body: JSON.stringify({ endpoint: sub.endpoint })
+        });
+      }
+      await sub.unsubscribe();
+      await refreshState(true);
+      toast(t("pushOff"));
+    } catch (e) {
+      toast(e.message || "Error disabling push");
+    }
+  }
+
+  async function sendTestPush() {
+    const sub = await getActiveSubscription();
+    if (!sub) {
+      const ok = await enablePushForCurrentDevice();
+      if (!ok) return;
+    }
+    const latest = await getActiveSubscription();
+    if (!latest || !state.cloud) {
+      toast(t("demoBanner"));
+      return;
+    }
+    try {
+      const res = await apiFetch("/api/push/test", {
+        method: "POST",
+        body: JSON.stringify({ subscription: latest.toJSON(), lang })
+      });
+      toast(`${t("pushSentToast")} ${res.pushStats?.sent || 0} ${t("devicesWord")}`);
+    } catch (e) {
+      toast(e.message || "Test push failed");
+    }
+  }
+
+  // ---------- Computed Helpers ----------
+  function round2(n) {
+    const num = Number(n);
+    return Number.isFinite(num) ? Math.round(num * 100) / 100 : 0;
+  }
+  function sharePaid(sh) {
+    if (!sh) return 0;
+    if (typeof sh.paidAmount === "number" && Number.isFinite(sh.paidAmount)) return round2(Math.min(sh.amount || 0, Math.max(0, sh.paidAmount)));
+    return sh.status === "paid" ? round2(sh.amount || 0) : 0;
+  }
+  function shareRemaining(sh) {
+    if (!sh) return 0;
+    return round2(Math.max(0, Number(sh.amount || 0) - sharePaid(sh)));
+  }
+  function unitById(id) {
+    return state.units.find((u) => u.id === id);
+  }
+  function aptLabel(u) {
+    if (!u) return "";
+    const raw = String(u.aptNumber || "").trim();
+    if (/^[0-9]{1,4}[A-Za-z]?$/.test(raw)) return `${t("aptPrefix")} ${raw}`;
+    return raw || `${t("aptPrefix")}`;
+  }
+  function aptOrbText(u) {
+    const raw = String(u?.aptNumber || "").trim();
+    if (/^[0-9]{1,4}[A-Za-z]?$/.test(raw)) return raw;
+    const m = raw.match(/\d+/);
+    if (m) return m[0].slice(0, 3);
+    return raw.slice(0, 2).toUpperCase() || "?";
+  }
+  function unitDisplay(u) {
+    if (!u) return "";
+    return u.name ? `${aptLabel(u)} • ${u.name}` : aptLabel(u);
+  }
+  function unitUnpaidStats(uid) {
+    const u = unitById(uid);
+    const depositBalance = round2(u ? (u.depositBalance || 0) : 0);
+    let unpaidAmount = 0;
+    let unpaidCount = 0;
+    let pendingCount = 0;
+    const unpaidBills = [];
+    for (const b of state.bills) {
+      const sh = b.shares && b.shares[uid];
+      if (!sh || !(sh.amount > 0)) continue;
+      const rem = shareRemaining(sh);
+      if (sh.status === "paid" || rem <= 0) continue;
+      unpaidAmount = round2(unpaidAmount + rem);
+      if (sh.status === "pending_confirm") pendingCount += 1;
+      else unpaidCount += 1;
+      unpaidBills.push({ bill: b, share: sh, remaining: rem });
+    }
+    const netToPay = round2(Math.max(0, unpaidAmount - depositBalance));
+    const netCredit = round2(Math.max(0, depositBalance - unpaidAmount));
+    return {
+      billsDue: unpaidAmount,
+      unpaidAmount,
+      depositBalance,
+      netToPay,
+      netCredit,
+      unpaidCount,
+      pendingCount,
+      unpaidBills
+    };
+  }
+  function billSummary(bill) {
+    const entries = Object.values(bill.shares || {});
+    let collected = 0;
+    let paidCount = 0;
+    let partialCount = 0;
+    let pendingCount = 0;
+    let unpaidCount = 0;
+    for (const sh of entries) {
+      collected += sharePaid(sh);
+      if (sh.status === "paid") paidCount += 1;
+      else if (sh.status === "pending_confirm") pendingCount += 1;
+      else if (sh.status === "partial") partialCount += 1;
+      else unpaidCount += 1;
+    }
+    const totalCount = entries.length;
+    const pct = totalCount ? Math.round((paidCount / totalCount) * 100) : 0;
+    return { collected: round2(collected), paidCount, partialCount, pendingCount, unpaidCount, totalCount, pct };
+  }
+  function buildWhatsAppUrl(phone, text) {
+    let clean = String(phone || "").replace(/[^\d]/g, "");
+    if (/^01\d{9}$/.test(clean)) clean = "2" + clean;
+    const q = encodeURIComponent(text);
+    return clean ? `https://wa.me/${clean}?text=${q}` : `https://wa.me/?text=${q}`;
+  }
+  function unitAvatarHtml(u, cls = "apt-orb") {
+    if (u && u.photo) return `<span class="${cls}"><img src="${esc(u.photo)}" alt="" /></span>`;
+    return `<span class="${cls}">${esc(aptOrbText(u))}</span>`;
+  }
+  function compressImageToDataUrl(file, maxSize = 160) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read image"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Invalid image"));
+        img.onload = () => {
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = maxSize;
+          canvas.height = maxSize;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+          resolve(canvas.toDataURL("image/jpeg", 0.76));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function makeUnitReminderMessage(u) {
+    const stats = unitUnpaidStats(u.id);
+    const lines = stats.unpaidBills.map(({ bill, remaining }) => `- ${bill.title}: ${fmtMoney(remaining)}`).join("\n");
+    const depLineEn = stats.depositBalance > 0 ? `\nAdvance Deposit: -${fmtMoney(stats.depositBalance)}\nNet to Pay: ${fmtMoney(stats.netToPay)}` : "";
+    const depLineAr = stats.depositBalance > 0 ? `\nرصيد المقدم: -${fmtMoney(stats.depositBalance)}\nالصافي المطلوب دفعه: ${fmtMoney(stats.netToPay)}` : "";
+    if (lang === "ar") {
+      return `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nتذكير بفواتير ${buildingName()} المستحقة:\n${lines || "-"}\nإجمالي الفواتير: ${fmtMoney(stats.billsDue)}${depLineAr}\n${payInfo()}\nرابط التطبيق: ${location.origin}`;
+    }
+    return `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nFriendly reminder for ${buildingName()} bills due:\n${lines || "-"}\nBills total: ${fmtMoney(stats.billsDue)}${depLineEn}\n${payInfo()}\nApp: ${location.origin}`;
+  }
+
+  // ---------- Chrome & Language & Theme ----------
+  function renderChrome() {
+    document.documentElement.setAttribute("lang", lang);
+    document.documentElement.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+    $$("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      if (k) el.textContent = t(k);
+    });
+    $("#brandName").textContent = t("appName");
+    $("#brandSub").textContent = buildingName();
+    if ($("#brandCredit")) $("#brandCredit").textContent = t("designedBy");
+    $("#langBtn").textContent = lang === "ar" ? "EN" : "عربي";
+
+    const pill = $("#rolePill");
+    if (isOwnerMode()) {
+      pill.className = "role-pill owner";
+      pill.textContent = `👑 ${t("ownerMode")}`;
+    } else {
+      const u = unitById(myUnitId);
+      pill.className = state.cloud ? "role-pill" : "role-pill offline";
+      pill.textContent = u ? aptLabel(u) : t("pickApt");
+    }
+
+    // Badges on tabs
+    const unreadAlerts = state.alerts.filter((a) => !readAlertIds.has(a.id)).length;
+    const alertsDot = $("#alertsDot");
+    if (unreadAlerts > 0) {
+      alertsDot.textContent = unreadAlerts > 9 ? "9+" : String(unreadAlerts);
+      alertsDot.hidden = false;
+    } else {
+      alertsDot.hidden = true;
+    }
+
+    let actionBills = 0;
+    if (isOwnerMode()) {
+      actionBills = state.bills.filter((b) => {
+        const s = billSummary(b);
+        return s.pendingCount > 0 || s.unpaidCount > 0;
+      }).length;
+    } else if (myUnitId) {
+      actionBills = unitUnpaidStats(myUnitId).unpaidCount;
+    }
+    const billsDot = $("#billsDot");
+    if (actionBills > 0) {
+      billsDot.textContent = actionBills > 9 ? "9+" : String(actionBills);
+      billsDot.hidden = false;
+    } else {
+      billsDot.hidden = true;
+    }
+  }
+
+  // ---------- Views ----------
+  function renderHome() {
+    const el = $("#view-home");
+    const owner = isOwnerMode();
+    const curUnit = unitById(myUnitId);
+    const sub = cachedPushSub;
+
+    let heroHtml = "";
+    if (owner) {
+      const totalUncollected = state.bills.reduce((sum, b) => {
+        const unpaid = Object.values(b.shares || {}).reduce((a, s) => a + shareRemaining(s), 0);
+        return sum + unpaid;
+      }, 0);
+      const totalDepositsHeld = state.units.reduce((sum, u) => sum + Math.max(0, Number(u.depositBalance || 0)), 0);
+      const pendingConfirmCount = state.bills.reduce((cnt, b) => cnt + billSummary(b).pendingCount, 0);
+      heroHtml = `
+        <div class="card hero-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:inherit">${esc(buildingName())}</span>
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:inherit">${state.cloud ? t("cloudSynced") : "Preview"}</span>
+          </div>
+          <h1 style="margin-top:8px">${esc(t("heroOwnerTitle"))}</h1>
+          <p>${esc(t("heroOwnerDesc"))}</p>
+          <div class="kpis" style="margin-bottom:14px">
+            <div style="background:rgba(0,0,0,0.22);color:#fff"><span>${esc(t("unpaid"))}</span><b>${esc(fmtMoney(totalUncollected))}</b></div>
+            <div style="background:rgba(0,0,0,0.22);color:#fff"><span>${esc(t("depositsHeldLbl"))}</span><b>${esc(fmtMoney(totalDepositsHeld))}</b></div>
+            <div style="background:rgba(0,0,0,0.22);color:#fff"><span>${esc(t("pending_confirm"))}</span><b>${pendingConfirmCount}</b></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="homeNewBillBtn">${esc(t("newBillBtn"))}</button>
+            <button type="button" class="btn ghost" id="homeSendAlertBtn">${esc(t("sendAlertBtn"))}</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const stats = curUnit ? unitUnpaidStats(curUnit.id) : { billsDue: 0, depositBalance: 0, netToPay: 0, netCredit: 0, unpaidCount: 0, pendingCount: 0 };
+      const heroMain = !curUnit
+        ? t("pickApt")
+        : stats.netToPay > 0
+        ? fmtMoney(stats.netToPay)
+        : stats.netCredit > 0
+        ? `${t("depositCreditLbl")}: +${fmtMoney(stats.netCredit)}`
+        : t("heroAllPaid");
+      const subParts = curUnit
+        ? [
+            `${t("billsDueLbl")}: ${fmtMoney(stats.billsDue)}`,
+            `${t("depositLbl")}: ${fmtMoney(stats.depositBalance)}`,
+            stats.pendingCount ? `${stats.pendingCount} ${t("pending_confirm")}` : ""
+          ].filter(Boolean).join(" • ")
+        : t("selectMyAptDesc");
+      heroHtml = `
+        <div class="card hero-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:inherit">${esc(buildingName())}</span>
+            <button type="button" id="homePickAptBtn" class="badge" style="border:0;cursor:pointer;background:rgba(255,255,255,0.2);color:inherit">${curUnit ? esc(unitDisplay(curUnit)) : esc(t("pickApt"))} ▾</button>
+          </div>
+          <h1 style="margin-top:8px">${esc(heroMain)}</h1>
+          <p>${esc(subParts)}</p>
+          <div class="btn-row">
+            <a class="btn" href="#bills">${esc(t("viewMyBills"))}</a>
+            <button type="button" class="btn ghost" id="homePushBtn">${sub ? `🔔 ${esc(t("pushActive"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Smart Install / Push card
+    let onboardingHtml = "";
+    if (!state.cloud) {
+      onboardingHtml = `<div class="alert-box alert-warn"><b>${esc(t("demoBanner"))}</b></div>`;
+    } else if (isIosDevice() && !isStandalonePwa()) {
+      onboardingHtml = `
+        <div class="ios-install-card">
+          <div><b>📱 ${esc(t("installTitleIos"))}</b><span>${esc(t("installBodyIos"))}</span></div>
+        </div>
+      `;
+    } else if (!sub) {
+      onboardingHtml = `
+        <div class="ios-install-card">
+          <div><b>🔔 ${esc(t("installTitleAndroid"))}</b><span>${esc(t("installBodyAndroid"))}</span></div>
+          <div style="display:flex;gap:8px;flex:none">
+            ${installPromptEvent ? `<button type="button" class="btn btn-sm" id="pwaInstallBtn">${esc(t("installBtn"))}</button>` : ""}
+            <button type="button" class="btn btn-sm btn-primary" id="bannerPushBtn">${esc(t("enablePushBtn"))}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Category Quick Tiles
+    const catCounts = {};
+    for (const b of state.bills) {
+      const s = billSummary(b);
+      if (s.unpaidCount > 0 || s.pendingCount > 0) {
+        catCounts[b.category] = (catCounts[b.category] || 0) + 1;
+      }
+    }
+    const tilesHtml = CATEGORIES.map((c) => `
+      <button type="button" class="tile" data-cat-tile="${c.id}">
+        <span class="code">${c.icon} ${catCounts[c.id] ? `${catCounts[c.id]} ${t("unpaid")}` : ""}</span>
+        <b>${esc(lang === "ar" ? c.ar : c.en)}</b>
+      </button>
+    `).join("");
+
+    // Actionable Bills
+    const actionBills = state.bills.filter((b) => {
+      if (owner) return billSummary(b).unpaidCount > 0 || billSummary(b).pendingCount > 0;
+      const sh = curUnit && b.shares ? b.shares[curUnit.id] : null;
+      return sh && sh.status !== "paid" && sh.amount > 0;
+    }).slice(0, 4);
+
+    const billsHtml = actionBills.length
+      ? actionBills.map((b) => renderBillRow(b, curUnit)).join("")
+      : `<div class="card empty"><b>${esc(state.bills.length === 0 ? t("noBillsYetHint") : t("heroAllPaid"))}</b><span class="muted">${esc(t("noBillsFound"))}</span></div>`;
+
+    const latestAlerts = state.alerts.slice(0, 2).map((a) => `
+      <a class="list-row" href="#alerts">
+        <div class="thumb">${a.type === "urgent" ? "🚨" : a.type === "bill_due" ? "🧾" : "🔔"}</div>
+        <div>
+          <b>${esc(a.title)}</b>
+          <span class="meta">${esc(a.body.slice(0, 88))}${a.body.length > 88 ? "…" : ""} • ${esc(fmtDate(a.createdAt))}</span>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    `).join("");
+
+    // Apartment Bubbles on Main Menu
+    const aptBubblesHtml = state.units.filter((u) => u.active).map((u) => {
+      const st = unitUnpaidStats(u.id);
+      const isMe = !owner && myUnitId === u.id;
+      const orbCls = isMe ? "me" : (st.billsDue > 0 ? "due" : (st.pendingCount > 0 ? "warn" : "ok"));
+      const amtCls = st.billsDue > 0 ? "due" : "ok";
+      const amtTxt = st.billsDue > 0
+        ? fmtMoney(st.billsDue)
+        : st.netCredit > 0
+        ? `+${fmtMoney(st.netCredit)}`
+        : `✓ ${t("settledLbl")}`;
+      return `
+        <button type="button" class="apt-bubble ${isMe ? "is-me" : ""}" data-home-apt="${esc(u.id)}">
+          ${owner ? `<span class="apt-b-edit" aria-hidden="true">✏️</span>` : ""}
+          <span class="apt-orb ${orbCls}">${u.photo ? `<img src="${esc(u.photo)}" alt="" />` : esc(aptOrbText(u))}</span>
+          <span class="apt-b-name">${esc(aptLabel(u))}</span>
+          ${u.name ? `<span class="apt-b-sub">${esc(u.name)}</span>` : ""}
+          <span class="apt-b-amt ${amtCls}">${esc(amtTxt)}</span>
+        </button>
+      `;
+    }).join("") + (owner ? `
+      <button type="button" class="apt-bubble add-bubble" id="homeAddAptBubble">
+        <span class="apt-orb" style="border-style:dashed;color:var(--primary)">+</span>
+        <span class="apt-b-name">${esc(t("addAptShort"))}</span>
+        <span class="apt-b-sub">${esc(t("tabNeighbors"))}</span>
+      </button>
+    ` : "");
+
+    el.innerHTML = `
+      <div class="stack">
+        ${heroHtml}
+        ${onboardingHtml}
+        <div>
+          <div class="section-title">
+            <h2>${esc(t("apartmentsMenuTitle"))}</h2>
+            <a href="#neighbors">${esc(owner ? t("tapToEditApt") : t("tapToSelectApt"))}</a>
+          </div>
+          <div class="apt-bubbles">${aptBubblesHtml}</div>
+        </div>
+        <div>
+          <div class="section-title"><h2>${esc(t("categoriesTitle"))}</h2><a href="#bills">${esc(t("seeAll"))}</a></div>
+          <div class="tiles">${tilesHtml}</div>
+        </div>
+        <div>
+          <div class="section-title"><h2>${esc(t("recentBillsTitle"))}</h2><a href="#bills">${esc(t("seeAll"))}</a></div>
+          <div class="list">${billsHtml}</div>
+        </div>
+        <div>
+          <div class="section-title"><h2>${esc(t("recentAlertsTitle"))}</h2><a href="#alerts">${esc(t("seeAll"))}</a></div>
+          <div class="list">${latestAlerts || `<div class="card empty">${esc(t("noAlerts"))}</div>`}</div>
+        </div>
+        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
+      </div>
+    `;
+
+    $$("[data-home-apt]", el).forEach((btn) => {
+      btn.onclick = () => {
+        const u = unitById(btn.getAttribute("data-home-apt"));
+        if (u) openUnitDetailSheet(u);
+      };
+    });
+    if ($("#homeAddAptBubble")) $("#homeAddAptBubble").onclick = () => openUnitEditorSheet();
+
+    if ($("#homeNewBillBtn")) $("#homeNewBillBtn").onclick = () => openBillEditorSheet();
+    if ($("#homeSendAlertBtn")) $("#homeSendAlertBtn").onclick = () => go("alerts");
+    if ($("#homePickAptBtn")) $("#homePickAptBtn").onclick = () => go("neighbors");
+    if ($("#homePushBtn")) $("#homePushBtn").onclick = () => sub ? sendTestPush() : enablePushForCurrentDevice();
+    if ($("#bannerPushBtn")) $("#bannerPushBtn").onclick = () => enablePushForCurrentDevice();
+    if ($("#pwaInstallBtn")) $("#pwaInstallBtn").onclick = async () => {
+      if (!installPromptEvent) return;
+      installPromptEvent.prompt();
+      await installPromptEvent.userChoice.catch(() => {});
+      installPromptEvent = null;
+      renderHome();
+    };
+    $$("[data-cat-tile]", el).forEach((btn) => {
+      btn.onclick = () => {
+        billsCat = btn.getAttribute("data-cat-tile");
+        billsFilter = "all";
+        go("bills");
+      };
+    });
+  }
+
+  function statusBadge(st) {
+    if (st === "paid") return `<span class="badge badge-emerald">✓ ${esc(t("paid"))}</span>`;
+    if (st === "partial") return `<span class="badge badge-cyan">◐ ${esc(t("partial"))}</span>`;
+    if (st === "pending_confirm") return `<span class="badge badge-amber">⏳ ${esc(t("pending_confirm"))}</span>`;
+    return `<span class="badge badge-red">${esc(t("unpaid"))}</span>`;
+  }
+
+  function renderBillRow(b, curUnit) {
+    const c = catObj(b.category);
+    const sum = billSummary(b);
+    const mySh = curUnit && b.shares ? b.shares[curUnit.id] : null;
+    const rightBadge = isOwnerMode()
+      ? `<span class="badge ${sum.unpaidCount === 0 && sum.pendingCount === 0 && sum.partialCount === 0 ? "badge-emerald" : "badge-amber"}">${sum.paidCount}/${sum.totalCount} ${esc(t("paid"))}</span>`
+      : (mySh ? statusBadge(mySh.status) : "");
+    const subAmt = (!isOwnerMode() && mySh)
+      ? `${t("billYourShare")}: ${fmtMoney(shareRemaining(mySh) > 0 && sharePaid(mySh) > 0 ? shareRemaining(mySh) : mySh.amount)}${sharePaid(mySh) > 0 && mySh.status !== "paid" ? ` (${t("partialPaidLbl")}: ${fmtMoney(sharePaid(mySh))})` : ""}`
+      : `${t("billTotal")}: ${fmtMoney(b.totalAmount)}`;
+
+    return `
+      <a class="list-row" href="#bill/${esc(b.id)}">
+        <div class="thumb">${c.icon}</div>
+        <div>
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+            <b>${esc(b.title)}</b>
+            ${rightBadge}
+          </div>
+          <span class="meta">${esc(catLabel(b.category))} • ${esc(b.month || "")} • ${esc(subAmt)}${b.dueDate ? ` • ${esc(t("billDueDate"))}: ${esc(b.dueDate)}` : ""}</span>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    `;
+  }
+
+  function renderBills() {
+    const el = $("#view-bills");
+    const owner = isOwnerMode();
+    const curUnit = unitById(myUnitId);
+
+    const filtered = state.bills.filter((b) => {
+      if (billsCat !== "all" && b.category !== billsCat) return false;
+      if (billsSearch.trim()) {
+        const q = billsSearch.trim().toLowerCase();
+        const hay = `${b.title} ${b.month} ${b.notes} ${catLabel(b.category)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (billsFilter !== "all") {
+        if (owner) {
+          const s = billSummary(b);
+          if (billsFilter === "unpaid" && s.unpaidCount === 0 && s.partialCount === 0) return false;
+          if (billsFilter === "partial" && s.partialCount === 0) return false;
+          if (billsFilter === "pending_confirm" && s.pendingCount === 0) return false;
+          if (billsFilter === "paid" && (s.unpaidCount > 0 || s.pendingCount > 0 || s.partialCount > 0)) return false;
+        } else if (curUnit) {
+          const sh = b.shares ? b.shares[curUnit.id] : null;
+          if (!sh || sh.status !== billsFilter) return false;
+        }
+      }
+      return true;
+    });
+
+    el.innerHTML = `
+      <div class="stack">
+        <div class="sticky-sub stack-sm">
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="search-field" style="flex:1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input type="search" id="billSearchInput" value="${esc(billsSearch)}" placeholder="${esc(t("searchBillsPlaceholder"))}" />
+            </div>
+            ${owner ? `<button type="button" class="btn btn-primary" id="billsAddBtn">${esc(t("newBillBtn"))}</button>` : ""}
+          </div>
+          <div class="chips" id="billStatusChips">
+            ${["all", "unpaid", "partial", "pending_confirm", "paid"].map((st) => `
+              <button type="button" class="chip ${billsFilter === st ? "active" : ""}" data-status-chip="${st}">${esc(t(st))}</button>
+            `).join("")}
+          </div>
+          <div class="chips" id="billCatChips">
+            <button type="button" class="chip ${billsCat === "all" ? "active" : ""}" data-cat-chip="all">${esc(t("all"))}</button>
+            ${CATEGORIES.map((c) => `
+              <button type="button" class="chip ${billsCat === c.id ? "active" : ""}" data-cat-chip="${c.id}">${c.icon} ${esc(lang === "ar" ? c.ar : c.en)}</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="list two-col">
+          ${filtered.length ? filtered.map((b) => renderBillRow(b, curUnit)).join("") : `<div class="card empty" style="grid-column:1/-1"><b>${esc(t("noBillsFound"))}</b></div>`}
+        </div>
+      </div>
+    `;
+
+    $("#billSearchInput").oninput = (e) => {
+      billsSearch = e.target.value;
+      renderBills();
+      const inp = $("#billSearchInput");
+      if (inp) { inp.focus(); inp.setSelectionRange(billsSearch.length, billsSearch.length); }
+    };
+    $$("[data-status-chip]", el).forEach((btn) => {
+      btn.onclick = () => { billsFilter = btn.getAttribute("data-status-chip"); renderBills(); };
+    });
+    $$("[data-cat-chip]", el).forEach((btn) => {
+      btn.onclick = () => { billsCat = btn.getAttribute("data-cat-chip"); renderBills(); };
+    });
+    if ($("#billsAddBtn")) $("#billsAddBtn").onclick = () => openBillEditorSheet();
+  }
+
+  function renderBillDetail(billId) {
+    const el = $("#view-bill");
+    const bill = state.bills.find((b) => b.id === billId);
+    if (!bill) {
+      el.innerHTML = `<div class="card empty"><b>${esc(t("noBillsFound"))}</b><a class="btn btn-primary" href="#bills" style="margin-top:12px">${esc(t("tabBills"))}</a></div>`;
+      return;
+    }
+
+    const owner = isOwnerMode();
+    const c = catObj(bill.category);
+    const sum = billSummary(bill);
+    const curUnit = unitById(myUnitId);
+    const mySh = curUnit && bill.shares ? bill.shares[curUnit.id] : null;
+
+    let neighborCardHtml = "";
+    if (!owner && curUnit && mySh) {
+      const myPaid = sharePaid(mySh);
+      const myRem = shareRemaining(mySh);
+      const myDep = round2(curUnit.depositBalance || 0);
+      neighborCardHtml = `
+        <div class="card stack-sm">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div>
+              <span class="muted" style="font-size:13px">${esc(unitDisplay(curUnit))} • ${esc(myPaid > 0 && myRem > 0 ? t("remainingLbl") : t("billYourShare"))}</span>
+              <h2 style="font-size:26px;font-family:var(--font-mono);margin-top:2px">${esc(fmtMoney(myPaid > 0 && myRem > 0 ? myRem : mySh.amount))}</h2>
+              ${myPaid > 0 && myRem > 0 ? `<div class="muted" style="font-size:12.5px">${esc(t("billYourShare"))}: ${esc(fmtMoney(mySh.amount))} • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(myPaid))}</div>` : ""}
+              ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650;margin-top:2px">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
+            </div>
+            ${statusBadge(mySh.status)}
+          </div>
+          <div class="alert-box alert-info">
+            <strong>${esc(t("paymentInstructions"))}</strong>
+            <div>${esc(payInfo())}</div>
+          </div>
+          ${mySh.status === "unpaid" || mySh.status === "partial" ? `
+            <div class="field">
+              <input type="text" id="payRefInput" placeholder="${esc(t("refPromptPlaceholder"))}" value="${esc(mySh.refNote || "")}" />
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="reportPaidBtn">✓ ${esc(t("iPaidBtn"))}</button>
+          ` : mySh.status === "pending_confirm" ? `
+            <div class="alert-box alert-warn"><b>⏳ ${esc(t("alreadyReported"))}</b>${mySh.refNote ? `<div>${esc(mySh.refNote)}</div>` : ""}</div>
+          ` : `
+            <div class="alert-box alert-qc"><b>✓ ${esc(t("paidThanks"))}</b></div>
+          `}
+        </div>
+      `;
+    }
+
+    const sharesRows = Object.entries(bill.shares || {}).map(([uid, sh]) => {
+      const u = unitById(uid);
+      const uName = u ? (u.name ? `${aptLabel(u)} — ${u.name}` : aptLabel(u)) : uid;
+      const isMe = !owner && myUnitId === uid;
+      const waText = u ? makeUnitReminderMessage(u) : "";
+      const paidVal = sharePaid(sh);
+      const remVal = shareRemaining(sh);
+      const depBal = round2(u ? (u.depositBalance || 0) : 0);
+      return `
+        <div class="check-card" style="${isMe ? "border-color:var(--primary)" : ""}">
+          <div class="top">
+            <div>
+              <b>${esc(uName)} ${isMe ? `<span class="badge badge-cyan">${esc(t("myAptBadge"))}</span>` : ""}</b>
+              <div class="muted" style="font-size:13px;margin-top:3px">
+                ${esc(fmtMoney(sh.amount))}${paidVal > 0 && remVal > 0 ? ` • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(paidVal))} • ${esc(t("remainingLbl"))}: <b style="color:var(--red)">${esc(fmtMoney(remVal))}</b>` : ""}${sh.refNote ? ` • ${esc(sh.refNote)}` : ""}
+              </div>
+              ${owner && depBal > 0 ? `<div style="margin-top:4px"><span class="badge badge-emerald">💰 ${esc(t("depositLbl"))}: +${esc(fmtMoney(depBal))}</span></div>` : ""}
+            </div>
+            ${statusBadge(sh.status)}
+          </div>
+          ${owner ? `
+            <div class="btn-row">
+              ${sh.status !== "paid"
+                ? `<button type="button" class="btn btn-sm btn-green" data-pay-set="${esc(uid)}" data-pay-val="paid">✓ ${esc(sh.status === "pending_confirm" ? t("confirmPaid") : t("markPaid"))}</button>`
+                : `<button type="button" class="btn btn-sm" data-pay-set="${esc(uid)}" data-pay-val="unpaid">${esc(t("markUnpaid"))}</button>`
+              }
+              <button type="button" class="btn btn-sm" data-edit-share="${esc(uid)}">✏️ ${esc(t("editShareBtn"))}</button>
+              ${remVal > 0 && depBal > 0 ? `<button type="button" class="btn btn-sm btn-amber" data-use-deposit="${esc(uid)}">💰 ${esc(t("useDepositBtn"))}</button>` : ""}
+              ${sh.status !== "paid" && u ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, waText))}">💬 ${esc(t("waRemind"))}</a>` : ""}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="stack">
+        <div class="card stack-sm">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="thumb" style="width:52px;height:52px;border-radius:12px;background:var(--primary-soft);display:grid;place-items:center;font-size:24px">${c.icon}</div>
+              <div>
+                <span class="badge badge-cyan">${esc(catLabel(bill.category))} • ${esc(bill.month)}</span>
+                <h2 style="margin-top:6px">${esc(bill.title)}</h2>
+              </div>
+            </div>
+          </div>
+          ${bill.notes ? `<p class="lead">${esc(bill.notes)}</p>` : ""}
+          <div class="kpis">
+            <div><span>${esc(t("billTotal"))}</span><b>${esc(fmtMoney(bill.totalAmount))}</b></div>
+            <div><span>${esc(t("billCollected"))}</span><b>${esc(fmtMoney(sum.collected))}</b></div>
+            <div><span>${esc(t("billDueDate"))}</span><b>${esc(bill.dueDate || "-")}</b></div>
+          </div>
+          <div class="progress">
+            <div class="track"><div class="fill" style="width:${sum.pct}%"></div></div>
+            <b>${sum.paidCount}/${sum.totalCount} (${sum.pct}%)</b>
+          </div>
+          ${owner ? `
+            <div class="btn-row" style="margin-top:4px">
+              <button type="button" class="btn" id="editBillBtn">✏️ ${esc(t("editBillBtn"))}</button>
+              <button type="button" class="btn btn-primary" id="pushRemindBillBtn">🔔 ${esc(t("pushRemindUnpaid"))}</button>
+              <button type="button" class="btn btn-green" id="waBlastBillBtn">💬 ${esc(t("waAllBtn"))}</button>
+              <button type="button" class="btn btn-danger" id="deleteBillBtn">🗑 ${esc(t("deleteBill"))}</button>
+            </div>
+          ` : ""}
+        </div>
+        ${neighborCardHtml}
+        <div>
+          <div class="section-title"><h2>${esc(t("apartmentShares"))}</h2></div>
+          <div class="list two-col">${sharesRows}</div>
+        </div>
+      </div>
+    `;
+
+    if ($("#reportPaidBtn")) {
+      $("#reportPaidBtn").onclick = async () => {
+        const refNote = ($("#payRefInput")?.value || "").trim();
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/neighbor/report-paid", {
+              method: "POST",
+              body: JSON.stringify({ billId: bill.id, unitId: curUnit.id, refNote })
+            });
+            const idx = state.bills.findIndex((x) => x.id === bill.id);
+            if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+            saveLocalDemoState();
+            toast(t("alreadyReported"));
+          } catch (e) { toast(e.message || "Error"); }
+        } else {
+          bill.shares[curUnit.id].status = "pending_confirm";
+          bill.shares[curUnit.id].refNote = refNote;
+          saveLocalDemoState();
+          toast(t("alreadyReported"));
+        }
+      };
+    }
+
+    $$("[data-pay-set]", el).forEach((btn) => {
+      btn.onclick = async () => {
+        const uid = btn.getAttribute("data-pay-set");
+        const status = btn.getAttribute("data-pay-val");
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/payments", {
+              method: "POST",
+              body: JSON.stringify({ billId: bill.id, unitId: uid, status })
+            });
+            const idx = state.bills.findIndex((x) => x.id === bill.id);
+            if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+            saveLocalDemoState();
+            toast(t("savedToast"));
+          } catch (e) { toast(e.message || "Error"); }
+        } else {
+          bill.shares[uid].paidAmount = status === "paid" ? bill.shares[uid].amount : 0;
+          bill.shares[uid].status = status;
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        }
+      };
+    });
+
+    if ($("#editBillBtn")) {
+      $("#editBillBtn").onclick = () => openBillEditorSheet(bill);
+    }
+    if ($("#waBlastBillBtn")) {
+      $("#waBlastBillBtn").onclick = () => openBillWhatsAppBlastSheet(bill);
+    }
+
+    $$("[data-edit-share]", el).forEach((btn) => {
+      btn.onclick = () => openShareEditorSheet(bill, btn.getAttribute("data-edit-share"));
+    });
+
+    $$("[data-use-deposit]", el).forEach((btn) => {
+      btn.onclick = async () => {
+        const uid = btn.getAttribute("data-use-deposit");
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/payments", {
+              method: "POST",
+              body: JSON.stringify({ billId: bill.id, unitId: uid, applyDeposit: true })
+            });
+            const idx = state.bills.findIndex((x) => x.id === bill.id);
+            if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+            if (res.units) state.units = res.units;
+            saveLocalDemoState();
+            toast(t("savedToast"));
+          } catch (e) { toast(e.message || "Error"); }
+        } else {
+          const u = unitById(uid);
+          const sh = bill.shares[uid];
+          const rem = shareRemaining(sh);
+          if (!u || !(u.depositBalance > 0) || !(rem > 0)) return;
+          const used = round2(Math.min(u.depositBalance, rem));
+          u.depositBalance = round2(u.depositBalance - used);
+          sh.paidAmount = round2(sharePaid(sh) + used);
+          sh.depositUsed = round2((sh.depositUsed || 0) + used);
+          sh.status = sh.paidAmount >= sh.amount ? "paid" : "partial";
+          sh.refNote = sh.refNote || `Deposit (${used})`;
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        }
+      };
+    });
+
+    if ($("#pushRemindBillBtn")) {
+      $("#pushRemindBillBtn").onclick = async () => {
+        const title = lang === "ar" ? `تذكير بسداد: ${bill.title}` : `Payment Reminder: ${bill.title}`;
+        const body = lang === "ar"
+          ? `برجاء سداد حصتكم في فاتورة ${bill.title}. آخر موعد: ${bill.dueDate || "-"}`
+          : `Please settle your share for ${bill.title}. Due: ${bill.dueDate || "-"}`;
+        await dispatchOwnerAlert({ type: "reminder", title, body, targetType: "bill_unpaid", billId: bill.id });
+      };
+    }
+
+    if ($("#deleteBillBtn")) {
+      $("#deleteBillBtn").onclick = async () => {
+        if (!confirm(t("confirmDelete"))) return;
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/bills", {
+              method: "POST",
+              body: JSON.stringify({ action: "delete", billId: bill.id })
+            });
+            state.bills = res.bills || state.bills.filter((x) => x.id !== bill.id);
+            saveLocalDemoState();
+            toast(t("savedToast"));
+            go("bills");
+          } catch (e) { toast(e.message || "Error"); }
+        } else {
+          state.bills = state.bills.filter((x) => x.id !== bill.id);
+          saveLocalDemoState();
+          go("bills");
+        }
+      };
+    }
+  }
+
+  async function dispatchOwnerAlert(payload) {
+    if (state.cloud) {
+      try {
+        const res = await apiFetch("/api/owner/alerts", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        if (res.alerts) state.alerts = res.alerts;
+        saveLocalDemoState();
+        const sent = res.pushStats?.sent ?? 0;
+        const targeted = res.pushStats?.targeted ?? 0;
+        toast(`${t("pushSentToast")} ${sent}/${targeted} ${t("devicesWord")}`);
+        return res;
+      } catch (e) {
+        toast(e.message || "Failed to send alert");
+        return null;
+      }
+    } else {
+      state.alerts.unshift({
+        id: "a-" + Date.now(),
+        ...payload,
+        targetUnitIds: payload.targetUnitIds || [],
+        createdAt: new Date().toISOString(),
+        pushStats: { targeted: 0, sent: 0, failed: 0, removed: 0 }
+      });
+      saveLocalDemoState();
+      toast(t("savedToast"));
+      return null;
+    }
+  }
+
+  function renderAlerts() {
+    const el = $("#view-alerts");
+    const owner = isOwnerMode();
+
+    let composerHtml = "";
+    if (owner) {
+      composerHtml = `
+        <div class="card stack-sm">
+          <h3>🔔 ${esc(t("alertComposerTitle"))}</h3>
+          <div class="fields">
+            <div class="field">
+              <label>${esc(t("alertTypeLbl"))}</label>
+              <select id="alType">
+                <option value="reminder">${esc(t("alertTypeReminder"))}</option>
+                <option value="bill_due">${esc(t("alertTypeDue"))}</option>
+                <option value="urgent">${esc(t("alertTypeUrgent"))}</option>
+                <option value="announcement">${esc(t("alertTypeAnnounce"))}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>${esc(t("tabNeighbors"))}</label>
+              <select id="alTarget">
+                <option value="all">${esc(t("alertTargetAll"))}</option>
+                <option value="unpaid">${esc(t("alertTargetUnpaid"))}</option>
+                <option value="units">${esc(t("alertTargetSelect"))}</option>
+              </select>
+            </div>
+            <div class="field full" id="alUnitPicker" hidden>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${state.units.filter((u) => u.active).map((u) => `
+                  <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;font-size:13px">
+                    <input type="checkbox" class="al-unit-cb" value="${esc(u.id)}" checked />
+                    ${esc(t("aptPrefix"))} ${esc(u.aptNumber)} (${esc(u.name)})
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+            <div class="field full">
+              <label>${esc(t("alertTitleLbl"))}</label>
+              <input type="text" id="alTitle" placeholder="${lang === "ar" ? "تذكير بدفع فاتورة الكهرباء" : "Electricity Bill Reminder"}" />
+            </div>
+            <div class="field full">
+              <label>${esc(t("alertBodyLbl"))}</label>
+              <textarea id="alBody" placeholder="${lang === "ar" ? "برجاء سداد فاتورة كهرباء السلم والمصعد قبل نهاية الأسبوع." : "Please settle this month's shared electricity & water bill."}></textarea>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="sendAlertPushBtn">🚀 ${esc(t("sendPushNowBtn"))}</button>
+            <button type="button" class="btn" id="copyAlertWaBtn">💬 ${esc(t("copyWaBtn"))}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const alertsListHtml = state.alerts.length ? state.alerts.map((a) => {
+      const unread = !readAlertIds.has(a.id);
+      const targetBadge = a.targetType === "all" ? t("targetAllLabel") : a.targetType === "unpaid" || a.targetType === "bill_unpaid" ? t("targetUnpaidLabel") : t("targetCustomLabel");
+      return `
+        <div class="check-card" style="${unread ? "border-inline-start:4px solid var(--primary)" : ""}">
+          <div class="top">
+            <div>
+              <b>${a.type === "urgent" ? "🚨 " : a.type === "bill_due" ? "🧾 " : "🔔 "}${esc(a.title)}</b>
+              <div class="muted" style="font-size:12px;margin-top:2px">${esc(fmtDate(a.createdAt))} • <span class="badge">${esc(targetBadge)}</span>${a.pushStats ? ` • <span class="badge badge-cyan">${a.pushStats.sent}/${a.pushStats.targeted} ${esc(t("devicesWord"))}</span>` : ""}</div>
+            </div>
+            ${owner ? `<button type="button" class="btn btn-sm btn-danger" data-del-alert="${esc(a.id)}">✕</button>` : ""}
+          </div>
+          <p style="font-size:14.5px;line-height:1.5;color:var(--text-2);white-space:pre-line">${esc(a.body)}</p>
+          ${a.billId ? `<a class="btn btn-sm" href="#bill/${esc(a.billId)}">${esc(t("tabBills"))} →</a>` : ""}
+        </div>
+      `;
+    }).join("") : `<div class="card empty"><b>${esc(t("noAlerts"))}</b></div>`;
+
+    el.innerHTML = `
+      <div class="stack">
+        ${composerHtml}
+        <div>
+          <div class="section-title">
+            <h2>${esc(t("alertFeedTitle"))}</h2>
+            <button type="button" class="link-btn" id="markReadBtn">${esc(t("markAllRead"))}</button>
+          </div>
+          <div class="list">${alertsListHtml}</div>
+        </div>
+      </div>
+    `;
+
+    // Mark visible alerts read automatically after opening feed
+    for (const a of state.alerts) readAlertIds.add(a.id);
+    store.set("readAlerts", Array.from(readAlertIds).slice(-150));
+    renderChrome();
+
+    if ($("#markReadBtn")) {
+      $("#markReadBtn").onclick = () => {
+        for (const a of state.alerts) readAlertIds.add(a.id);
+        store.set("readAlerts", Array.from(readAlertIds).slice(-150));
+        renderChrome();
+        renderAlerts();
+      };
+    }
+
+    if ($("#alTarget")) {
+      $("#alTarget").onchange = (e) => {
+        $("#alUnitPicker").hidden = e.target.value !== "units";
+      };
+    }
+
+    if ($("#sendAlertPushBtn")) {
+      $("#sendAlertPushBtn").onclick = async () => {
+        const title = ($("#alTitle").value || "").trim();
+        const body = ($("#alBody").value || "").trim();
+        if (!title || !body) { toast(lang === "ar" ? "أدخل العنوان والرسالة" : "Enter title and message"); return; }
+        const targetType = $("#alTarget").value;
+        const targetUnitIds = targetType === "units" ? $$(".al-unit-cb:checked").map((cb) => cb.value) : [];
+        await dispatchOwnerAlert({ type: $("#alType").value, title, body, targetType, targetUnitIds });
+      };
+    }
+
+    if ($("#copyAlertWaBtn")) {
+      $("#copyAlertWaBtn").onclick = async () => {
+        const title = ($("#alTitle").value || "").trim();
+        const body = ($("#alBody").value || "").trim();
+        const txt = `*${buildingName()}*\n*${title}*\n${body}\n\n${payInfo()}\n${location.origin}`;
+        try { await navigator.clipboard.writeText(txt); toast(t("savedToast")); } catch { toast(txt); }
+      };
+    }
+
+    $$("[data-del-alert]", el).forEach((btn) => {
+      btn.onclick = async () => {
+        const alertId = btn.getAttribute("data-del-alert");
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/alerts", { method: "POST", body: JSON.stringify({ action: "delete", alertId }) });
+            state.alerts = res.alerts || state.alerts.filter((a) => a.id !== alertId);
+            saveLocalDemoState();
+          } catch (e) { toast(e.message); }
+        } else {
+          state.alerts = state.alerts.filter((a) => a.id !== alertId);
+          saveLocalDemoState();
+        }
+      };
+    });
+  }
+
+  function renderNeighbors() {
+    const el = $("#view-neighbors");
+    const owner = isOwnerMode();
+
+    const cards = state.units.map((u) => {
+      const stats = unitUnpaidStats(u.id);
+      const pushCnt = (state.pushUnitCounts && state.pushUnitCounts[u.id]) || 0;
+      const isMe = !owner && myUnitId === u.id;
+      const waMsg = makeUnitReminderMessage(u);
+      const netColor = stats.netToPay > 0 ? "var(--red)" : "var(--green)";
+      const netText = stats.netToPay > 0
+        ? fmtMoney(stats.netToPay)
+        : stats.netCredit > 0
+        ? `+${fmtMoney(stats.netCredit)}`
+        : t("settledLbl");
+
+      return `
+        <div class="check-card" style="${isMe ? "border-color:var(--primary);background:var(--primary-soft)" : ""}">
+          <div class="top">
+            <div style="display:flex;gap:10px;align-items:center;min-width:0;cursor:pointer" data-open-unit-detail="${esc(u.id)}">
+              ${unitAvatarHtml(u, "apt-avatar-sm")}
+              <div style="min-width:0">
+                <b>${esc(aptLabel(u))}${u.name ? ` — ${esc(u.name)}` : ""}</b>
+                ${u.floor || u.depositNote ? `<div class="muted" style="font-size:12.5px;margin-top:2px">${u.floor ? `${esc(t("floorPrefix"))} ${esc(u.floor)}` : ""}${u.floor && u.depositNote ? " • " : ""}${esc(u.depositNote || "")}</div>` : ""}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+              ${isMe ? `<span class="badge badge-cyan">${esc(t("myAptBadge"))}</span>` : ""}
+              <span class="badge ${pushCnt > 0 ? "badge-emerald" : ""}">${pushCnt > 0 ? `🔔 ${pushCnt} ${esc(t("pushActiveTag"))}` : esc(t("pushOffTag"))}</span>
+            </div>
+          </div>
+          <div class="kpis">
+            <div><span>${esc(t("billsDueLbl"))}</span><b>${esc(fmtMoney(stats.billsDue))}</b></div>
+            <div><span>${esc(t("depositLbl"))}</span><b style="color:${stats.depositBalance > 0 ? "var(--green)" : "inherit"}">${esc(fmtMoney(stats.depositBalance))}</b></div>
+            <div><span>${esc(t("netBalanceLbl"))}</span><b style="color:${netColor}">${esc(netText)}</b></div>
+          </div>
+          <div class="btn-row">
+            ${!owner ? `
+              <button type="button" class="btn btn-sm ${isMe ? "btn-primary" : ""}" data-pick-unit="${esc(u.id)}">${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
+            ` : `
+              <button type="button" class="btn btn-sm btn-amber" data-deposit-unit="${esc(u.id)}">💰 ${esc(t("manageDepositBtn"))}</button>
+              <button type="button" class="btn btn-sm" data-edit-unit="${esc(u.id)}">✏️ ${esc(t("edit"))}</button>
+              <button type="button" class="btn btn-sm btn-primary" data-push-unit="${esc(u.id)}">🔔 ${esc(t("sendAlertBtn"))}</button>
+              <a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, waMsg))}">💬 ${esc(t("waRemind"))}</a>
+            `}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="stack">
+        ${!owner ? `
+          <div class="card stack-sm">
+            <h3>🏠 ${esc(t("selectMyAptTitle"))}</h3>
+            <p class="lead">${esc(t("selectMyAptDesc"))}</p>
+          </div>
+        ` : `
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="addUnitBtn">${esc(t("addUnitBtn"))}</button>
+            <button type="button" class="btn" id="shareInviteBtn">📲 ${esc(t("shareInviteBtn"))}</button>
+          </div>
+        `}
+        <div class="list two-col">${cards}</div>
+      </div>
+    `;
+
+    $$("[data-pick-unit]", el).forEach((btn) => {
+      btn.onclick = async () => {
+        myUnitId = btn.getAttribute("data-pick-unit");
+        store.set("unitId", myUnitId);
+        renderChrome();
+        renderNeighbors();
+        await syncExistingPushUnit();
+        toast(unitDisplay(unitById(myUnitId)));
+      };
+    });
+
+    if ($("#addUnitBtn")) $("#addUnitBtn").onclick = () => openUnitEditorSheet();
+    if ($("#shareInviteBtn")) $("#shareInviteBtn").onclick = () => openInviteSheet();
+
+    $$("[data-edit-unit]", el).forEach((btn) => {
+      btn.onclick = () => openUnitEditorSheet(unitById(btn.getAttribute("data-edit-unit")));
+    });
+
+    $$("[data-open-unit-detail]", el).forEach((row) => {
+      row.onclick = () => openUnitDetailSheet(unitById(row.getAttribute("data-open-unit-detail")));
+    });
+
+    $$("[data-deposit-unit]", el).forEach((btn) => {
+      btn.onclick = () => openDepositSheet(unitById(btn.getAttribute("data-deposit-unit")));
+    });
+
+    $$("[data-push-unit]", el).forEach((btn) => {
+      btn.onclick = async () => {
+        const u = unitById(btn.getAttribute("data-push-unit"));
+        if (!u) return;
+        const stats = unitUnpaidStats(u.id);
+        const title = lang === "ar" ? `تذكير سداد — ${aptLabel(u)}` : `Payment Reminder — ${aptLabel(u)}`;
+        const body = stats.netToPay > 0
+          ? (lang === "ar" ? `الصافي المطلوب دفعه: ${fmtMoney(stats.netToPay)}. ${payInfo()}` : `Net amount due: ${fmtMoney(stats.netToPay)}. ${payInfo()}`)
+          : (lang === "ar" ? `رسالة من مالك ${buildingName()}` : `Notice from ${buildingName()} owner.`);
+        await dispatchOwnerAlert({ type: "reminder", title, body, targetType: "units", targetUnitIds: [u.id] });
+      };
+    });
+  }
+
+  function renderSettings() {
+    const el = $("#view-settings");
+    const owner = isOwnerMode();
+    const sub = cachedPushSub;
+    const curTheme = document.documentElement.getAttribute("data-theme") || "velvet";
+
+    let ownerBlock = "";
+    if (!owner) {
+      ownerBlock = `
+        <div class="card stack-sm">
+          <h3>👑 ${esc(t("ownerUnlockTitle"))}</h3>
+          <p class="lead">${esc(t("ownerUnlockDesc"))}</p>
+          ${state.config.mustChangePin ? `<div class="alert-box alert-info">${esc(t("defaultPinHint"))}</div>` : ""}
+          <div class="field">
+            <label>${esc(t("enterPinLbl"))}</label>
+            <input type="password" inputmode="numeric" id="ownerPinInput" placeholder="••••" />
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="ownerLoginBtn">${esc(t("unlockBtn"))}</button>
+        </div>
+      `;
+    } else {
+      ownerBlock = `
+        <div class="card stack-sm">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <h3>👑 ${esc(t("ownerMode"))}</h3>
+            <span class="badge badge-emerald">${state.ownerPushCount || 0} ${esc(t("pushActiveTag"))}</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="settingsEnableOwnerPush">🔔 ${esc(t("enablePushBtn"))} (${esc(t("ownerMode"))})</button>
+            <button type="button" class="btn btn-danger" id="ownerLogoutBtn">${esc(t("lockBtn"))}</button>
+          </div>
+        </div>
+        <div class="card stack-sm">
+          <h3>🏢 ${esc(t("buildingSettingsTitle"))}</h3>
+          <div class="fields">
+            <div class="field"><label>${esc(t("buildingEnLbl"))}</label><input type="text" id="cfgNameEn" value="${esc(state.config.buildingNameEn)}" /></div>
+            <div class="field"><label>${esc(t("buildingArLbl"))}</label><input type="text" id="cfgNameAr" value="${esc(state.config.buildingNameAr)}" /></div>
+            <div class="field"><label>${esc(t("currencyEnLbl"))}</label><input type="text" id="cfgCurEn" value="${esc(state.config.currencyEn)}" /></div>
+            <div class="field"><label>${esc(t("currencyArLbl"))}</label><input type="text" id="cfgCurAr" value="${esc(state.config.currencyAr)}" /></div>
+            <div class="field full"><label>${esc(t("payInfoEnLbl"))}</label><textarea id="cfgPayEn">${esc(state.config.paymentInfoEn)}</textarea></div>
+            <div class="field full"><label>${esc(t("payInfoArLbl"))}</label><textarea id="cfgPayAr">${esc(state.config.paymentInfoAr)}</textarea></div>
+            <div class="field full"><label>${esc(t("newPinLbl"))}</label><input type="password" inputmode="numeric" id="cfgNewPin" placeholder="••••" /></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="saveCfgBtn">${esc(t("saveSettingsBtn"))}</button>
+          <button type="button" class="btn btn-block" id="exportJsonBtn">⬇ ${esc(t("exportBackupBtn"))}</button>
+          <button type="button" class="btn btn-danger btn-block" id="clearAllBillsBtn">🗑 ${esc(t("clearAllBillsBtn"))}</button>
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="stack">
+        ${ownerBlock}
+        <div class="card stack-sm">
+          <h3>🔔 ${esc(t("pushDiagTitle"))}</h3>
+          <p class="lead">${esc(t("pushDiagDesc"))}</p>
+          <div class="kpis">
+            <div><span>Platform</span><b>${isIosDevice() ? "iOS" : (/Android/i.test(navigator.userAgent) ? "Android" : "Web")}</b></div>
+            <div><span>PWA Mode</span><b>${isStandalonePwa() ? "Installed" : "Browser"}</b></div>
+            <div><span>Push</span><b>${sub ? "Active" : "Off"}</b></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="diagEnablePush">${sub ? `🔔 ${esc(t("testPushBtn"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
+            ${sub ? `<button type="button" class="btn btn-danger" id="diagDisablePush">${esc(t("disablePushBtn"))}</button>` : ""}
+          </div>
+        </div>
+        <div class="card stack-sm">
+          <h3>🎨 ${esc(t("themeAppearance"))}</h3>
+          <div class="seg" id="settingsThemeSeg">
+            <button type="button" class="${curTheme === "velvet" ? "active" : ""}" data-set-theme="velvet">🟣 ${esc(t("themeVelvet"))}</button>
+            <button type="button" class="${curTheme === "dark" ? "active" : ""}" data-set-theme="dark">🌑 ${esc(t("themeDark"))}</button>
+            <button type="button" class="${curTheme === "light" ? "active" : ""}" data-set-theme="light">⚪ ${esc(t("themeWhite"))}</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="openThemeSettingsBtn">${esc(t("themeAppearance"))}</button>
+            <button type="button" class="btn" id="toggleLangSettingsBtn">${lang === "ar" ? "English" : "العربية"}</button>
+          </div>
+        </div>
+        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
+      </div>
+    `;
+
+    if ($("#ownerLoginBtn")) {
+      $("#ownerLoginBtn").onclick = async () => {
+        const pin = ($("#ownerPinInput").value || "").trim();
+        if (!pin) return;
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/login", { method: "POST", body: JSON.stringify({ pin }) });
+            ownerToken = res.token;
+            store.set("ownerToken", ownerToken);
+            await refreshState(true);
+            await syncExistingPushUnit();
+            toast(t("ownerMode"));
+          } catch (e) { toast(e.message || "Invalid PIN"); }
+        } else {
+          if (pin === "1234") {
+            localPreviewAsNeighbor = false;
+            store.set("localNeighborPreview", false);
+            ownerToken = "local-demo-owner";
+            store.set("ownerToken", ownerToken);
+            state.isOwner = true;
+            saveLocalDemoState();
+            toast(t("ownerMode"));
+          } else {
+            toast("Invalid PIN (demo PIN is 1234)");
+          }
+        }
+      };
+    }
+
+    if ($("#ownerLogoutBtn")) {
+      $("#ownerLogoutBtn").onclick = async () => {
+        ownerToken = "";
+        store.del("ownerToken");
+        state.isOwner = false;
+        localPreviewAsNeighbor = true;
+        store.set("localNeighborPreview", true);
+        renderChrome();
+        await syncExistingPushUnit();
+        renderSettings();
+      };
+    }
+
+    if ($("#settingsEnableOwnerPush")) {
+      $("#settingsEnableOwnerPush").onclick = () => enablePushForCurrentDevice("owner");
+    }
+
+    if ($("#saveCfgBtn")) {
+      $("#saveCfgBtn").onclick = async () => {
+        const payload = {
+          buildingNameEn: $("#cfgNameEn").value.trim(),
+          buildingNameAr: $("#cfgNameAr").value.trim(),
+          currencyEn: $("#cfgCurEn").value.trim(),
+          currencyAr: $("#cfgCurAr").value.trim(),
+          paymentInfoEn: $("#cfgPayEn").value.trim(),
+          paymentInfoAr: $("#cfgPayAr").value.trim(),
+          newPin: $("#cfgNewPin").value.trim()
+        };
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/settings", { method: "POST", body: JSON.stringify(payload) });
+            state.config = res.config;
+            saveLocalDemoState();
+            toast(t("savedToast"));
+          } catch (e) { toast(e.message); }
+        } else {
+          Object.assign(state.config, payload);
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        }
+      };
+    }
+
+    if ($("#exportJsonBtn")) {
+      $("#exportJsonBtn").onclick = () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `71home-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      };
+    }
+
+    if ($("#clearAllBillsBtn")) {
+      $("#clearAllBillsBtn").onclick = async () => {
+        if (!confirm(t("confirmClearAllBills"))) return;
+        if (state.cloud) {
+          try {
+            await apiFetch("/api/owner/bills", { method: "POST", body: JSON.stringify({ action: "clear_all" }) });
+            state.bills = [];
+            saveLocalDemoState();
+            toast(t("savedToast"));
+          } catch (e) { toast(e.message); }
+        } else {
+          state.bills = [];
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        }
+      };
+    }
+
+    $$("[data-set-theme]", el).forEach((btn) => {
+      btn.onclick = () => {
+        applyTheme(btn.getAttribute("data-set-theme"));
+        renderSettings();
+      };
+    });
+
+    if ($("#diagEnablePush")) {
+      $("#diagEnablePush").onclick = () => sub ? sendTestPush() : enablePushForCurrentDevice();
+    }
+    if ($("#diagDisablePush")) {
+      $("#diagDisablePush").onclick = () => disablePushForCurrentDevice();
+    }
+    $("#openThemeSettingsBtn").onclick = openThemeSheet;
+    $("#toggleLangSettingsBtn").onclick = toggleLang;
+  }
+
+  // ---------- Modal Sheets (Bill Editor, Share Editor, Deposit Manager, Unit Editor, Invite, Theme) ----------
+  function openBillEditorSheet(existingBill) {
+    const isEdit = Boolean(existingBill);
+    const activeUnits = state.units.filter((u) => u.active || (isEdit && existingBill.shares && existingBill.shares[u.id]));
+    const todayMonth = new Date().toISOString().slice(0, 7);
+    const defaultDue = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>${isEdit ? esc(t("editBillBtn")) : esc(t("newBillBtn"))}</h3>
+          <button type="button" class="link-btn" id="closeBillSheet">${esc(t("cancel"))}</button>
+        </div>
+        <div class="fields" style="margin-top:12px">
+          <div class="field full">
+            <label>${esc(t("billCatLbl"))}</label>
+            <select id="nbCat">
+              ${CATEGORIES.map((c) => `<option value="${c.id}" ${existingBill?.category === c.id ? "selected" : ""}>${c.icon} ${esc(lang === "ar" ? c.ar : c.en)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field full">
+            <label>${esc(t("billTitleLbl"))}</label>
+            <input type="text" id="nbTitle" value="${esc(existingBill?.title || "")}" placeholder="${lang === "ar" ? "فاتورة كهرباء السلم - نوفمبر" : "Staircase Electricity - Nov"}" />
+          </div>
+          <div class="field">
+            <label>${esc(t("billTotalLbl"))} (${esc(currency())})</label>
+            <input type="number" id="nbTotal" value="${esc(existingBill ? existingBill.totalAmount : 600)}" min="0" step="0.01" />
+          </div>
+          <div class="field">
+            <label>${esc(t("billMonthLbl"))}</label>
+            <input type="month" id="nbMonth" value="${esc(existingBill?.month || todayMonth)}" />
+          </div>
+          <div class="field">
+            <label>${esc(t("billDueLbl"))}</label>
+            <input type="date" id="nbDue" value="${esc(existingBill?.dueDate || defaultDue)}" />
+          </div>
+          <div class="field">
+            <label>${esc(t("splitEqualLbl"))} / ${esc(t("splitCustomLbl"))}</label>
+            <select id="nbSplit">
+              <option value="equal" ${(!existingBill || existingBill.splitMode === "equal") ? "selected" : ""}>${esc(t("splitEqualLbl"))}</option>
+              <option value="custom" ${existingBill?.splitMode === "custom" ? "selected" : ""}>${esc(t("splitCustomLbl"))}</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>${esc(t("billNotesLbl"))}</label>
+            <input type="text" id="nbNotes" value="${esc(existingBill?.notes || "")}" />
+          </div>
+          <div class="field full">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+              <label style="margin:0">${esc(t("apartmentShares"))}</label>
+              <button type="button" class="link-btn" id="nbRedivideBtn" style="padding:2px 0">⚖️ ${esc(t("redivideEqualBtn"))}</button>
+            </div>
+            <div id="nbSplitSummary" class="badge badge-cyan" style="margin-bottom:8px;font-size:12px;padding:6px 10px"></div>
+            <div class="stack-sm" id="nbUnitsList">
+              ${activeUnits.map((u) => {
+                const prevSh = existingBill?.shares ? existingBill.shares[u.id] : null;
+                const checked = isEdit ? Boolean(prevSh) : true;
+                const val = prevSh ? prevSh.amount : 100;
+                return `
+                  <div style="display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center;padding:8px 10px;background:var(--surface-2);border-radius:10px">
+                    <input type="checkbox" class="nb-inc" data-uid="${esc(u.id)}" ${checked ? "checked" : ""} />
+                    <span style="font-size:13.5px;font-weight:600">${esc(aptLabel(u))}${u.name ? ` • ${esc(u.name)}` : ""}${u.depositBalance > 0 ? ` <small style="color:var(--green)">(+${esc(u.depositBalance)})</small>` : ""}</span>
+                    <input type="number" class="nb-amt" data-uid="${esc(u.id)}" value="${esc(val)}" min="0" step="0.01" style="min-height:38px;padding:6px 8px;font-size:14px" />
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+          ${!isEdit ? `
+            <label class="full" style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
+              <input type="checkbox" id="nbAutoDeposit" checked />
+              <span>💰 ${esc(t("autoDeductDepositLbl"))}</span>
+            </label>
+            <label class="full" style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
+              <input type="checkbox" id="nbSendPush" checked />
+              <span>🔔 ${esc(t("billSendPushLbl"))}</span>
+            </label>
+            <label class="full" style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
+              <input type="checkbox" id="nbSendWa" checked />
+              <span>💬 ${esc(t("billSendWaLbl"))}</span>
+            </label>
+          ` : ""}
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="saveNewBillBtn" style="margin-top:14px">${esc(t("save"))}</button>
+      </div>
+    `;
+
+    function updateSplitSummary() {
+      const checkedCount = $$(".nb-inc:checked", back).length;
+      const total = round2(Number($("#nbTotal", back).value || 0));
+      const mode = $("#nbSplit", back).value;
+      const sumEl = $("#nbSplitSummary", back);
+      if (!sumEl) return;
+      if (mode === "equal" && checkedCount > 0) {
+        const each = round2(total / checkedCount);
+        sumEl.textContent = `${fmtMoney(total)} ÷ ${checkedCount} (${t("perAptSummary")}) = ${fmtMoney(each)} ${t("eachAptWord")}`;
+      } else {
+        sumEl.textContent = `${t("splitCustomLbl")}: ${fmtMoney(total)} (${checkedCount} ${t("apartmentsMenuTitle")})`;
+      }
+    }
+    function recalcEqual() {
+      if ($("#nbSplit", back).value !== "equal") { updateSplitSummary(); return; }
+      const total = Number($("#nbTotal", back).value || 0);
+      const checked = $$(".nb-inc:checked", back).map((cb) => cb.getAttribute("data-uid"));
+      const each = checked.length ? round2(total / checked.length) : 0;
+      $$(".nb-amt", back).forEach((inp) => {
+        const uid = inp.getAttribute("data-uid");
+        inp.value = checked.includes(uid) ? String(each) : "0";
+      });
+      updateSplitSummary();
+    }
+    if (!isEdit || existingBill.splitMode === "equal") recalcEqual();
+    else updateSplitSummary();
+    $("#nbTotal", back).oninput = recalcEqual;
+    $("#nbSplit", back).onchange = recalcEqual;
+    $("#nbRedivideBtn", back).onclick = () => {
+      $("#nbSplit", back).value = "equal";
+      recalcEqual();
+    };
+    $$(".nb-inc", back).forEach((cb) => { cb.onchange = recalcEqual; });
+    $$(".nb-amt", back).forEach((inp) => {
+      inp.oninput = () => {
+        $("#nbSplit", back).value = "custom";
+        let sum = 0;
+        $$(".nb-inc:checked", back).forEach((cb) => {
+          const uid = cb.getAttribute("data-uid");
+          const a = $(`.nb-amt[data-uid="${uid}"]`, back);
+          sum += Number(a?.value || 0);
+        });
+        $("#nbTotal", back).value = String(round2(sum));
+        updateSplitSummary();
+      };
+    });
+
+    bindSheetBackdrop(back, false);
+    $("#closeBillSheet", back).onclick = closeOverlay;
+    $("#saveNewBillBtn", back).onclick = async () => {
+      const title = ($("#nbTitle", back).value || "").trim();
+      const totalAmount = round2(Number($("#nbTotal", back).value || 0));
+      if (!title) { toast(lang === "ar" ? "أدخل عنوان الفاتورة" : "Enter a bill title"); return; }
+
+      const shares = {};
+      $$(".nb-inc", back).forEach((cb) => {
+        if (!cb.checked) return;
+        const uid = cb.getAttribute("data-uid");
+        const amtInp = $(`.nb-amt[data-uid="${uid}"]`, back);
+        const amt = round2(Math.max(0, Number(amtInp?.value || 0)));
+        const prev = existingBill?.shares ? existingBill.shares[uid] : null;
+        if (prev) {
+          const paid = Math.min(amt, sharePaid(prev));
+          shares[uid] = { ...prev, amount: amt, paidAmount: paid, status: paid >= amt ? "paid" : (paid > 0 ? "partial" : (prev.status === "pending_confirm" ? "pending_confirm" : "unpaid")) };
+        } else {
+          shares[uid] = { amount: amt, paidAmount: 0, status: "unpaid" };
+        }
+      });
+
+      const billObj = {
+        id: existingBill?.id,
+        category: $("#nbCat", back).value,
+        title,
+        month: $("#nbMonth", back).value,
+        totalAmount,
+        splitMode: $("#nbSplit", back).value,
+        dueDate: $("#nbDue", back).value,
+        notes: $("#nbNotes", back).value.trim(),
+        shares,
+      };
+      const sendPushNow = !isEdit && Boolean($("#nbSendPush", back)?.checked);
+      const sendWaNow = !isEdit && Boolean($("#nbSendWa", back)?.checked);
+      const autoApplyDeposit = !isEdit && Boolean($("#nbAutoDeposit", back)?.checked);
+
+      if (state.cloud) {
+        try {
+          const res = await apiFetch("/api/owner/bills", {
+            method: "POST",
+            body: JSON.stringify({ action: isEdit ? "update" : "create", bill: billObj, sendPushNow, autoApplyDeposit })
+          });
+          if (res.bills) state.bills = res.bills;
+          if (res.units) state.units = res.units;
+          closeOverlay();
+          await refreshState(true);
+          toast(sendPushNow ? `${t("pushSentToast")} ${res.pushStats?.sent || 0} ${t("devicesWord")}` : t("savedToast"));
+          if (sendWaNow && res.bill) openBillWhatsAppBlastSheet(res.bill, res.pushStats);
+        } catch (e) { toast(e.message || "Error saving bill"); }
+      } else {
+        let createdBill = existingBill;
+        if (isEdit) {
+          Object.assign(existingBill, billObj);
+        } else {
+          if (autoApplyDeposit) {
+            for (const [uid, sh] of Object.entries(shares)) {
+              const u = unitById(uid);
+              if (u && u.depositBalance > 0 && sh.amount > 0) {
+                const used = round2(Math.min(u.depositBalance, sh.amount));
+                u.depositBalance = round2(u.depositBalance - used);
+                sh.paidAmount = used;
+                sh.depositUsed = used;
+                sh.status = used >= sh.amount ? "paid" : "partial";
+                sh.refNote = `Deposit (${used})`;
+              }
+            }
+          }
+          createdBill = { id: "b-" + Date.now(), createdAt: new Date().toISOString(), ...billObj };
+          state.bills.unshift(createdBill);
+          if (sendPushNow) {
+            const targetUnitIds = Object.entries(shares).filter(([, sh]) => sh.status !== "paid" && sh.amount > sh.paidAmount).map(([uid]) => uid);
+            const sampleShare = targetUnitIds.length ? shares[targetUnitIds[0]]?.amount : totalAmount;
+            state.alerts.unshift({
+              id: "a-" + Date.now(),
+              type: "bill_due",
+              title: lang === "ar" ? `فاتورة جديدة: ${title}` : `New Bill: ${title}`,
+              body: lang === "ar"
+                ? `الإجمالي ${fmtMoney(totalAmount)} (حصة الشقة ~${fmtMoney(sampleShare)}). آخر موعد: ${billObj.dueDate || "-"}`
+                : `Total ${fmtMoney(totalAmount)} (Share ~${fmtMoney(sampleShare)}). Due ${billObj.dueDate || "-"}.`,
+              targetType: "units",
+              targetUnitIds,
+              billId: createdBill.id,
+              createdAt: new Date().toISOString()
+            });
+          }
+        }
+        closeOverlay();
+        saveLocalDemoState();
+        toast(t("savedToast"));
+        if (sendWaNow && createdBill) openBillWhatsAppBlastSheet(createdBill, null);
+      }
+    };
+
+    openOverlay(back);
+  }
+
+  function openShareEditorSheet(bill, uid) {
+    const u = unitById(uid);
+    const sh = bill.shares[uid];
+    if (!sh) return;
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>✏️ ${esc(u ? unitDisplay(u) : uid)}</h3>
+          <button type="button" class="link-btn" id="closeShareEdit">${esc(t("cancel"))}</button>
+        </div>
+        <div class="fields" style="margin-top:12px">
+          <div class="field">
+            <label>${esc(t("amountToPayLbl"))} (${esc(currency())})</label>
+            <input type="number" id="seAmount" value="${esc(sh.amount)}" min="0" step="0.01" />
+          </div>
+          <div class="field">
+            <label>${esc(t("paidSoFarLbl"))} (${esc(currency())})</label>
+            <input type="number" id="sePaid" value="${esc(sharePaid(sh))}" min="0" step="0.01" />
+          </div>
+          <div class="field full">
+            <label>${esc(t("statusLbl"))}</label>
+            <select id="seStatus">
+              <option value="unpaid" ${sh.status === "unpaid" ? "selected" : ""}>${esc(t("unpaid"))}</option>
+              <option value="partial" ${sh.status === "partial" ? "selected" : ""}>${esc(t("partial"))}</option>
+              <option value="pending_confirm" ${sh.status === "pending_confirm" ? "selected" : ""}>${esc(t("pending_confirm"))}</option>
+              <option value="paid" ${sh.status === "paid" ? "selected" : ""}>${esc(t("paid"))}</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>${esc(t("refNoteLbl"))}</label>
+            <input type="text" id="seNote" value="${esc(sh.refNote || "")}" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="saveShareEditBtn" style="margin-top:14px">${esc(t("save"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, false);
+    $("#closeShareEdit", back).onclick = closeOverlay;
+    $("#seStatus", back).onchange = (e) => {
+      const amt = round2(Number($("#seAmount", back).value || 0));
+      if (e.target.value === "paid") $("#sePaid", back).value = String(amt);
+      if (e.target.value === "unpaid") $("#sePaid", back).value = "0";
+    };
+    $("#saveShareEditBtn", back).onclick = async () => {
+      const amount = round2(Math.max(0, Number($("#seAmount", back).value || 0)));
+      const paidAmount = round2(Math.min(amount, Math.max(0, Number($("#sePaid", back).value || 0))));
+      const status = $("#seStatus", back).value;
+      const refNote = $("#seNote", back).value.trim();
+
+      if (state.cloud) {
+        try {
+          const res = await apiFetch("/api/owner/payments", {
+            method: "POST",
+            body: JSON.stringify({ billId: bill.id, unitId: uid, amount, paidAmount, status, refNote })
+          });
+          const idx = state.bills.findIndex((x) => x.id === bill.id);
+          if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+          closeOverlay();
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        } catch (e) { toast(e.message); }
+      } else {
+        sh.amount = amount;
+        sh.paidAmount = paidAmount;
+        sh.status = paidAmount >= amount ? "paid" : (paidAmount > 0 ? "partial" : (status === "pending_confirm" ? "pending_confirm" : "unpaid"));
+        sh.refNote = refNote;
+        bill.totalAmount = round2(Object.values(bill.shares).reduce((s, x) => s + Number(x.amount || 0), 0));
+        closeOverlay();
+        saveLocalDemoState();
+        toast(t("savedToast"));
+      }
+    };
+    openOverlay(back);
+  }
+
+  function openDepositSheet(unit) {
+    if (!unit) return;
+    const stats = unitUnpaidStats(unit.id);
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>💰 ${esc(unitDisplay(unit))}</h3>
+          <button type="button" class="link-btn" id="closeDepSheet">${esc(t("cancel"))}</button>
+        </div>
+        <div class="kpis" style="margin-top:12px">
+          <div><span>${esc(t("depositLbl"))}</span><b>${esc(fmtMoney(unit.depositBalance || 0))}</b></div>
+          <div><span>${esc(t("billsDueLbl"))}</span><b>${esc(fmtMoney(stats.billsDue))}</b></div>
+          <div><span>${esc(t("netBalanceLbl"))}</span><b>${esc(stats.netToPay > 0 ? fmtMoney(stats.netToPay) : `+${fmtMoney(stats.netCredit)}`)}</b></div>
+        </div>
+        <div class="fields" style="margin-top:12px">
+          <div class="field full">
+            <label>${esc(t("manageDepositBtn"))}</label>
+            <select id="depMode">
+              <option value="add">${esc(t("depositModeAdd"))}</option>
+              <option value="deduct">${esc(t("depositModeDeduct"))}</option>
+              <option value="set">${esc(t("depositModeSet"))}</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>${esc(t("depositAmountLbl"))} (${esc(currency())})</label>
+            <input type="number" id="depAmt" value="100" step="0.01" />
+          </div>
+          <div class="field full">
+            <label>${esc(t("depositNoteLbl"))}</label>
+            <input type="text" id="depNote" value="${esc(unit.depositNote || "")}" placeholder="${lang === "ar" ? "دفعة مقدمة نقداً / إنستاباي" : "Advance paid cash / InstaPay"}" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="saveDepBtn" style="margin-top:14px">${esc(t("save"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, false);
+    $("#closeDepSheet", back).onclick = closeOverlay;
+    $("#saveDepBtn", back).onclick = async () => {
+      const mode = $("#depMode", back).value;
+      const amount = Number($("#depAmt", back).value || 0);
+      const note = $("#depNote", back).value.trim();
+      if (!Number.isFinite(amount)) return;
+      if (state.cloud) {
+        try {
+          const res = await apiFetch("/api/owner/units", {
+            method: "POST",
+            body: JSON.stringify({ action: "adjust_deposit", unitId: unit.id, mode, amount, note })
+          });
+          if (res.units) state.units = res.units;
+          closeOverlay();
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        } catch (e) { toast(e.message); }
+      } else {
+        let bal = Number(unit.depositBalance || 0);
+        if (mode === "add") bal += amount;
+        else if (mode === "deduct") bal -= amount;
+        else bal = amount;
+        unit.depositBalance = round2(bal);
+        unit.depositNote = note;
+        closeOverlay();
+        saveLocalDemoState();
+        toast(t("savedToast"));
+      }
+    };
+    openOverlay(back);
+  }
+
+  function openUnitDetailSheet(unit) {
+    if (!unit) return;
+    const owner = isOwnerMode();
+    const stats = unitUnpaidStats(unit.id);
+    const waMsg = makeUnitReminderMessage(unit);
+    const isMe = !owner && myUnitId === unit.id;
+
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+
+    function renderDetailBody() {
+      const u = unitById(unit.id) || unit;
+      const st = unitUnpaidStats(u.id);
+      const unpaidRows = st.unpaidBills.length
+        ? st.unpaidBills.map(({ bill, share, remaining }) => {
+            const c = catObj(bill.category);
+            return `
+              <div class="check-card" style="padding:11px 12px">
+                <div class="top">
+                  <div>
+                    <b>${c.icon} ${esc(bill.title)}</b>
+                    <div class="muted" style="font-size:12.5px;margin-top:2px">
+                      ${esc(catLabel(bill.category))} • ${esc(bill.month || "")} • ${esc(t("remainingLbl"))}: <b style="color:var(--red)">${esc(fmtMoney(remaining))}</b>
+                    </div>
+                  </div>
+                  ${statusBadge(share.status)}
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-sm" data-ud-open-bill="${esc(bill.id)}">${esc(t("openBillWord"))} →</button>
+                  ${owner ? `<button type="button" class="btn btn-sm btn-green" data-ud-mark-paid="${esc(bill.id)}">✓ ${esc(t("markPaid"))}</button>` : ""}
+                  ${owner && u.depositBalance > 0 ? `<button type="button" class="btn btn-sm btn-amber" data-ud-use-dep="${esc(bill.id)}">💰 ${esc(t("useDepositBtn"))}</button>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="alert-box alert-qc"><b>✓ ${esc(t("heroAllPaid"))}</b></div>`;
+
+      back.innerHTML = `
+        <div class="sheet" role="dialog">
+          <div class="grab"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div style="display:flex;gap:12px;align-items:center;min-width:0">
+              ${unitAvatarHtml(u, "apt-avatar-lg")}
+              <div style="min-width:0">
+                <h3 style="word-break:break-word">${esc(aptLabel(u))}</h3>
+                ${u.name ? `<div class="lead" style="font-size:14px">${esc(u.name)}</div>` : ""}
+                <div class="muted" style="font-size:12.5px">${u.floor ? `${esc(t("floorPrefix"))} ${esc(u.floor)}` : ""}${u.floor && owner && u.phone ? " • " : ""}${owner && u.phone ? esc(u.phone) : ""}</div>
+              </div>
+            </div>
+            <button type="button" class="link-btn" id="closeUnitDetail">${esc(t("close"))}</button>
+          </div>
+          <div class="kpis" style="margin-top:14px">
+            <div><span>${esc(t("totalUnpaidAllBills"))}</span><b style="color:${st.billsDue > 0 ? "var(--red)" : "var(--green)"}">${esc(fmtMoney(st.billsDue))}</b></div>
+            <div><span>${esc(t("depositLbl"))}</span><b style="color:${st.depositBalance > 0 ? "var(--green)" : "inherit"}">${esc(fmtMoney(st.depositBalance))}</b></div>
+            <div><span>${esc(t("netBalanceLbl"))}</span><b style="color:${st.netToPay > 0 ? "var(--red)" : "var(--green)"}">${esc(st.netToPay > 0 ? fmtMoney(st.netToPay) : (st.netCredit > 0 ? `+${fmtMoney(st.netCredit)}` : t("settledLbl")))}</b></div>
+          </div>
+          ${u.depositNote ? `<div class="muted" style="font-size:12.5px;margin-top:6px">📝 ${esc(u.depositNote)}</div>` : ""}
+          <div class="btn-row" style="margin-top:12px">
+            ${owner ? `
+              <button type="button" class="btn btn-sm" id="udEditBtn">✏️ ${esc(t("editAptAndPhotoBtn"))}</button>
+              <button type="button" class="btn btn-sm btn-amber" id="udDepBtn">💰 ${esc(t("manageDepositBtn"))}</button>
+              <button type="button" class="btn btn-sm btn-primary" id="udPushBtn">🔔 ${esc(t("sendAlertBtn"))}</button>
+              <a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, makeUnitReminderMessage(u)))}">💬 ${esc(t("waRemind"))}</a>
+            ` : `
+              <button type="button" class="btn btn-primary btn-block" id="udPickMeBtn">${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
+            `}
+          </div>
+          <div class="section-title" style="margin-top:16px"><h2>${esc(t("unpaidBillsListTitle"))}</h2></div>
+          <div class="stack-sm">${unpaidRows}</div>
+        </div>
+      `;
+
+      $("#closeUnitDetail", back).onclick = closeOverlay;
+      if ($("#udEditBtn", back)) {
+        $("#udEditBtn", back).onclick = () => { closeOverlay(); openUnitEditorSheet(u); };
+      }
+      if ($("#udDepBtn", back)) {
+        $("#udDepBtn", back).onclick = () => { closeOverlay(); openDepositSheet(u); };
+      }
+      if ($("#udPushBtn", back)) {
+        $("#udPushBtn", back).onclick = async () => {
+          const title = lang === "ar" ? `تذكير سداد — ${aptLabel(u)}` : `Payment Reminder — ${aptLabel(u)}`;
+          const body = st.netToPay > 0
+            ? (lang === "ar" ? `الصافي المطلوب دفعه: ${fmtMoney(st.netToPay)}. ${payInfo()}` : `Net amount due: ${fmtMoney(st.netToPay)}. ${payInfo()}`)
+            : (lang === "ar" ? `إجمالي غير المدفوع: ${fmtMoney(st.billsDue)}.` : `Unpaid total: ${fmtMoney(st.billsDue)}.`);
+          await dispatchOwnerAlert({ type: "reminder", title, body, targetType: "units", targetUnitIds: [u.id] });
+        };
+      }
+      if ($("#udPickMeBtn", back)) {
+        $("#udPickMeBtn", back).onclick = async () => {
+          myUnitId = u.id;
+          store.set("unitId", myUnitId);
+          closeOverlay();
+          renderChrome();
+          route();
+          await syncExistingPushUnit();
+          toast(unitDisplay(u));
+        };
+      }
+      $$("[data-ud-open-bill]", back).forEach((btn) => {
+        btn.onclick = () => {
+          const bid = btn.getAttribute("data-ud-open-bill");
+          closeOverlay();
+          go(`bill/${bid}`);
+        };
+      });
+      $$("[data-ud-mark-paid]", back).forEach((btn) => {
+        btn.onclick = async () => {
+          const bid = btn.getAttribute("data-ud-mark-paid");
+          const b = state.bills.find((x) => x.id === bid);
+          if (!b) return;
+          if (state.cloud) {
+            try {
+              const res = await apiFetch("/api/owner/payments", {
+                method: "POST",
+                body: JSON.stringify({ billId: bid, unitId: u.id, status: "paid" })
+              });
+              const idx = state.bills.findIndex((x) => x.id === bid);
+              if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+              saveLocalDemoState();
+              renderDetailBody();
+              toast(t("savedToast"));
+            } catch (e) { toast(e.message); }
+          } else {
+            b.shares[u.id].paidAmount = b.shares[u.id].amount;
+            b.shares[u.id].status = "paid";
+            saveLocalDemoState();
+            renderDetailBody();
+            toast(t("savedToast"));
+          }
+        };
+      });
+      $$("[data-ud-use-dep]", back).forEach((btn) => {
+        btn.onclick = async () => {
+          const bid = btn.getAttribute("data-ud-use-dep");
+          const b = state.bills.find((x) => x.id === bid);
+          if (!b) return;
+          if (state.cloud) {
+            try {
+              const res = await apiFetch("/api/owner/payments", {
+                method: "POST",
+                body: JSON.stringify({ billId: bid, unitId: u.id, applyDeposit: true })
+              });
+              const idx = state.bills.findIndex((x) => x.id === bid);
+              if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+              if (res.units) state.units = res.units;
+              saveLocalDemoState();
+              renderDetailBody();
+              toast(t("savedToast"));
+            } catch (e) { toast(e.message); }
+          } else {
+            const sh = b.shares[u.id];
+            const rem = shareRemaining(sh);
+            if (!(u.depositBalance > 0) || !(rem > 0)) return;
+            const used = round2(Math.min(u.depositBalance, rem));
+            u.depositBalance = round2(u.depositBalance - used);
+            sh.paidAmount = round2(sharePaid(sh) + used);
+            sh.depositUsed = round2((sh.depositUsed || 0) + used);
+            sh.status = sh.paidAmount >= sh.amount ? "paid" : "partial";
+            sh.refNote = sh.refNote || `Deposit (${used})`;
+            saveLocalDemoState();
+            renderDetailBody();
+            toast(t("savedToast"));
+          }
+        };
+      });
+    }
+
+    bindSheetBackdrop(back, true);
+    renderDetailBody();
+    openOverlay(back);
+  }
+
+  function openBillWhatsAppBlastSheet(bill, pushStats) {
+    if (!bill) return;
+    const shareEntries = Object.entries(bill.shares || {});
+    const firstAmt = shareEntries.length ? shareEntries[0][1].amount : bill.totalAmount;
+    const groupMsg = lang === "ar"
+      ? `*${buildingName()}* 🏢\nفاتورة جديدة: *${bill.title}* (${catLabel(bill.category)})\nالإجمالي: *${fmtMoney(bill.totalAmount)}* • حصة الشقة: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `آخر موعد للسداد: ${bill.dueDate}\n` : ""}${payInfo()}\nرابط التطبيق: ${location.origin}`
+      : `*${buildingName()}* 🏢\nNew Bill: *${bill.title}* (${catLabel(bill.category)})\nTotal: *${fmtMoney(bill.totalAmount)}* • Share: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `Due Date: ${bill.dueDate}\n` : ""}${payInfo()}\nApp: ${location.origin}`;
+
+    const rowsHtml = shareEntries.map(([uid, sh]) => {
+      const u = unitById(uid);
+      if (!u) return "";
+      const rem = shareRemaining(sh);
+      const st = unitUnpaidStats(uid);
+      const msg = lang === "ar"
+        ? `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nفاتورة جديدة في *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (المتبقي بعد المقدم: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• آخر موعد: ${bill.dueDate}\n` : ""}• إجمالي غير المدفوع على الشقة: *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• رصيد مقدم متاح: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}\nرابط التطبيق: ${location.origin}`
+        : `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nNew bill in *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (Remaining after deposit: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• Due: ${bill.dueDate}\n` : ""}• Total unpaid (all bills): *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• Advance deposit: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}\nApp: ${location.origin}`;
+      const href = buildWhatsAppUrl(u.phone, msg);
+      return `
+        <div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;background:var(--surface-2);border-radius:12px">
+          ${unitAvatarHtml(u, "apt-avatar-sm")}
+          <div style="min-width:0">
+            <b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(aptLabel(u))}${u.name ? ` • ${esc(u.name)}` : ""}</b>
+            <span class="muted" style="font-size:12px">${esc(fmtMoney(sh.amount))}${u.phone ? ` • ${esc(u.phone)}` : ` • ${esc(t("noPhoneHint"))}`}</span>
+          </div>
+          <a class="btn btn-sm btn-green wa-blast-one" target="_blank" rel="noopener" href="${esc(href)}">💬 ${esc(t("waSendOneBtn"))}</a>
+        </div>
+      `;
+    }).join("");
+
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>💬 ${esc(t("waBlastTitle"))}</h3>
+          <button type="button" class="link-btn" id="closeWaBlast">${esc(t("done"))}</button>
+        </div>
+        ${pushStats ? `<div class="alert-box alert-qc" style="margin-top:10px">🔔 ${esc(t("pushSentToast"))} ${pushStats.sent}/${pushStats.targeted} ${esc(t("devicesWord"))}</div>` : ""}
+        <a class="btn btn-primary btn-block" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", groupMsg))}">📢 ${esc(t("waSendGroupBtn"))}</a>
+        <div class="section-title" style="margin-top:14px"><h2>${esc(t("waSendEachTitle"))}</h2></div>
+        <div class="stack-sm">${rowsHtml}</div>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeWaBlast", back).onclick = closeOverlay;
+    $$(".wa-blast-one", back).forEach((a) => {
+      a.onclick = () => {
+        a.classList.remove("btn-green");
+        a.classList.add("wa-sent");
+        a.textContent = t("waSentDoneBtn");
+      };
+    });
+    openOverlay(back);
+  }
+
+  function openUnitEditorSheet(existingUnit) {
+    const isEdit = Boolean(existingUnit);
+    let currentPhoto = existingUnit?.photo || "";
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>${isEdit ? esc(t("edit")) : esc(t("addUnitBtn"))}</h3>
+          <button type="button" class="link-btn" id="closeUnitSheet">${esc(t("cancel"))}</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:12px;padding:10px;background:var(--surface-2);border-radius:14px">
+          <div class="apt-avatar-lg" id="unPhotoPreview">${currentPhoto ? `<img src="${esc(currentPhoto)}" alt="" />` : esc(aptOrbText(existingUnit || { aptNumber: "+" }))}</div>
+          <div style="flex:1;display:grid;gap:6px">
+            <label style="font-size:13px;font-weight:650;color:var(--text-2)">${esc(t("ownerPhotoLbl"))}</label>
+            <input type="file" id="unPhotoFile" accept="image/*" hidden />
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" id="unPickPhotoBtn">📷 ${esc(t("uploadPhotoBtn"))}</button>
+              <button type="button" class="btn btn-sm btn-danger" id="unClearPhotoBtn" ${currentPhoto ? "" : "hidden"}>${esc(t("removePhotoBtn"))}</button>
+            </div>
+          </div>
+        </div>
+        <div class="fields" style="margin-top:12px">
+          <div class="field"><label>${esc(t("aptNameOrNumLbl"))}</label><input type="text" id="unApt" value="${esc(existingUnit?.aptNumber || "")}" placeholder="${lang === "ar" ? "شقة 7 / الدور الرابع" : "7 or Penthouse"}" /></div>
+          <div class="field"><label>${esc(t("floorLbl"))}</label><input type="text" id="unFloor" value="${esc(existingUnit?.floor || "")}" placeholder="4" /></div>
+          <div class="field full"><label>${esc(t("residentOptLbl"))}</label><input type="text" id="unName" value="${esc(existingUnit?.name || "")}" /></div>
+          <div class="field full"><label>${esc(t("phoneLbl"))}</label><input type="tel" id="unPhone" value="${esc(existingUnit?.phone || "")}" placeholder="010XXXXXXXX" /></div>
+          <div class="field"><label>${esc(t("depositBalanceLbl"))} (${esc(currency())})</label><input type="number" id="unDeposit" value="${esc(existingUnit?.depositBalance ?? 0)}" step="0.01" /></div>
+          <div class="field"><label>${esc(t("depositNoteLbl"))}</label><input type="text" id="unDepNote" value="${esc(existingUnit?.depositNote || "")}" /></div>
+        </div>
+        <div class="btn-row" style="margin-top:14px">
+          ${isEdit ? `<button type="button" class="btn btn-amber" id="unitOpenDepBtn">💰 ${esc(t("manageDepositBtn"))}</button>` : ""}
+          ${isEdit ? `<button type="button" class="btn btn-danger" id="delUnitBtn">${esc(t("del"))}</button>` : ""}
+          <button type="button" class="btn btn-primary" id="saveUnitBtn">${esc(t("save"))}</button>
+        </div>
+      </div>
+    `;
+    bindSheetBackdrop(back, false);
+    $("#closeUnitSheet", back).onclick = closeOverlay;
+    $("#unPickPhotoBtn", back).onclick = () => $("#unPhotoFile", back).click();
+    $("#unClearPhotoBtn", back).onclick = () => {
+      currentPhoto = "";
+      $("#unPhotoPreview", back).innerHTML = esc(aptOrbText({ aptNumber: $("#unApt", back).value || "+" }));
+      $("#unClearPhotoBtn", back).hidden = true;
+    };
+    $("#unPhotoFile", back).onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        currentPhoto = await compressImageToDataUrl(file, 160);
+        $("#unPhotoPreview", back).innerHTML = `<img src="${esc(currentPhoto)}" alt="" />`;
+        $("#unClearPhotoBtn", back).hidden = false;
+      } catch (err) {
+        toast(err.message || "Could not load photo");
+      }
+    };
+    if ($("#unitOpenDepBtn", back)) {
+      $("#unitOpenDepBtn", back).onclick = () => {
+        closeOverlay();
+        openDepositSheet(existingUnit);
+      };
+    }
+
+    $("#saveUnitBtn", back).onclick = async () => {
+      const unitPayload = {
+        id: existingUnit?.id,
+        aptNumber: $("#unApt", back).value.trim(),
+        floor: $("#unFloor", back).value.trim(),
+        name: $("#unName", back).value.trim(),
+        phone: $("#unPhone", back).value.trim(),
+        photo: currentPhoto,
+        depositBalance: round2(Number($("#unDeposit", back).value || 0)),
+        depositNote: $("#unDepNote", back).value.trim(),
+        active: true,
+      };
+      if (!unitPayload.aptNumber) { toast(lang === "ar" ? "أدخل اسم أو رقم الشقة" : "Enter apartment name or #"); return; }
+      if (state.cloud) {
+        try {
+          const res = await apiFetch("/api/owner/units", {
+            method: "POST",
+            body: JSON.stringify({ action: isEdit ? "update" : "create", unit: unitPayload })
+          });
+          if (res.units) state.units = res.units;
+          closeOverlay();
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        } catch (e) { toast(e.message); }
+      } else {
+        if (isEdit) Object.assign(existingUnit, unitPayload);
+        else state.units.push({ ...unitPayload, id: "u-" + Date.now() });
+        closeOverlay();
+        saveLocalDemoState();
+        toast(t("savedToast"));
+      }
+    };
+
+    if ($("#delUnitBtn", back)) {
+      $("#delUnitBtn", back).onclick = async () => {
+        if (!confirm(t("confirmDelete"))) return;
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/units", { method: "POST", body: JSON.stringify({ action: "delete", unitId: existingUnit.id }) });
+            if (res.units) state.units = res.units;
+            closeOverlay();
+            saveLocalDemoState();
+          } catch (e) { toast(e.message); }
+        } else {
+          state.units = state.units.filter((u) => u.id !== existingUnit.id);
+          closeOverlay();
+          saveLocalDemoState();
+        }
+      };
+    }
+
+    openOverlay(back);
+  }
+
+  function openInviteSheet() {
+    const link = location.origin + location.pathname;
+    const msg = lang === "ar"
+      ? `أهلاً جيران ${buildingName()} 👋\nهذا تطبيق فواتير العمارة لمتابعة فواتير الكهرباء والمياه والصيانة واستلام التنبيهات:\n${link}\n\n• للآيفون: افتح الرابط في Safari واضغط مشاركة ← إضافة للشاشة الرئيسية ثم اسمح بالإشعارات.\n• للأندرويد: افتح في Chrome واضغط تثبيت التطبيق ثم اسمح بالإشعارات.`
+      : `Hello ${buildingName()} neighbors 👋\nHere is our building bills app for electricity, water & maintenance alerts:\n${link}\n\n• iPhone: Open in Safari → Share → Add to Home Screen → Allow Notifications.\n• Android: Open in Chrome → Install App → Allow Notifications.`;
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>📲 ${esc(t("shareInviteTextTitle"))}</h3>
+          <button type="button" class="link-btn" id="closeInvite">${esc(t("close"))}</button>
+        </div>
+        <div class="stack-sm" style="margin-top:12px;font-size:14px">
+          <div class="alert-box alert-info">1. ${esc(t("shareInviteStep1"))}<br/>2. ${esc(t("shareInviteStep2"))}<br/>3. ${esc(t("shareInviteStep3"))}</div>
+          <input type="text" readonly value="${esc(link)}" />
+          <div class="btn-row">
+            <button type="button" class="btn" id="copyInviteLink">📋 ${esc(t("copyLinkBtn"))}</button>
+            <a class="btn btn-primary" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", msg))}">💬 ${esc(t("shareWhatsAppBtn"))}</a>
+          </div>
+        </div>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeInvite", back).onclick = closeOverlay;
+    $("#copyInviteLink", back).onclick = async () => {
+      try { await navigator.clipboard.writeText(link); toast(t("savedToast")); } catch {}
+    };
+    openOverlay(back);
+  }
+
+  const THEMES = [
+    { id: "velvet", name: "Velvet Mode", desc: "Deep plum glass with rose accents (default)", meta: "#1d1021", sw: ["#120914", "#1d1021", "#e06ca8", "#9d4edd"] },
+    { id: "dark", name: "Dark Mode", desc: "Low-glare midnight slate & sky blue", meta: "#111824", sw: ["#090d14", "#111824", "#38bdf8", "#34d399"] },
+    { id: "light", name: "White Mode", desc: "Clean bright white daylight theme", meta: "#ffffff", sw: ["#f7f8fa", "#ffffff", "#0b6e85", "#0f172a"] },
+  ];
+  function applyTheme(id) {
+    const th = THEMES.find((x) => x.id === id) || THEMES[0];
+    document.documentElement.setAttribute("data-theme", th.id);
+    store.set("theme", th.id);
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = th.meta;
+  }
+  function openThemeSheet() {
+    const cur = document.documentElement.getAttribute("data-theme") || "velvet";
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>${esc(t("themeAppearance"))}</h3>
+          <button type="button" class="link-btn" id="closeTheme">${esc(t("done"))}</button>
+        </div>
+        <div class="theme-list">
+          ${THEMES.map((th) => `
+            <button type="button" class="theme-opt ${cur === th.id ? "active" : ""}" data-pick-theme="${th.id}">
+              <span class="theme-swatches">${th.sw.map((c) => `<span style="background:${c}"></span>`).join("")}</span>
+              <span><b>${esc(th.name)}</b><small>${esc(th.desc)}</small></span>
+              ${cur === th.id ? '<span class="theme-tag">Active</span>' : ""}
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeTheme", back).onclick = closeOverlay;
+    $$("[data-pick-theme]", back).forEach((btn) => {
+      btn.onclick = () => {
+        applyTheme(btn.getAttribute("data-pick-theme"));
+        closeOverlay();
+      };
+    });
+    openOverlay(back);
+  }
+
+  function openOwnerUnlockSheet(onSuccess) {
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>👑 ${esc(t("ownerUnlockTitle"))}</h3>
+          <button type="button" class="link-btn" id="closeUnlockSheet">${esc(t("cancel"))}</button>
+        </div>
+        <p class="lead" style="margin-top:8px">${esc(t("ownerUnlockDesc"))}</p>
+        ${state.config.mustChangePin ? `<div class="alert-box alert-info" style="margin-top:10px">${esc(t("defaultPinHint"))}</div>` : ""}
+        <div class="field" style="margin-top:12px">
+          <label>${esc(t("enterPinLbl"))}</label>
+          <input type="password" inputmode="numeric" id="quickOwnerPin" placeholder="1234" />
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="quickUnlockBtn" style="margin-top:14px">${esc(t("unlockBtn"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, false);
+    $("#closeUnlockSheet", back).onclick = closeOverlay;
+    $("#quickUnlockBtn", back).onclick = async () => {
+      const pin = ($("#quickOwnerPin", back).value || "").trim();
+      if (!pin) return;
+      if (state.cloud) {
+        try {
+          const res = await apiFetch("/api/owner/login", { method: "POST", body: JSON.stringify({ pin }) });
+          ownerToken = res.token;
+          store.set("ownerToken", ownerToken);
+          closeOverlay();
+          await refreshState(true);
+          await syncExistingPushUnit();
+          toast(t("ownerMode"));
+          if (onSuccess) onSuccess();
+        } catch (e) { toast(e.message || "Invalid PIN"); }
+      } else {
+        localPreviewAsNeighbor = false;
+        store.set("localNeighborPreview", false);
+        closeOverlay();
+        renderChrome();
+        route();
+        toast(t("ownerMode"));
+        if (onSuccess) onSuccess();
+      }
+    };
+    openOverlay(back);
+  }
+
+  function toggleLang() {
+    lang = lang === "ar" ? "en" : "ar";
+    store.set("lang", lang);
+    renderChrome();
+    route();
+  }
+
+  // ---------- Router ----------
+  function go(hash) {
+    location.hash = "#" + hash;
+  }
+
+  function route() {
+    const raw = (location.hash || "#home").replace(/^#/, "");
+    const parts = raw.split("/");
+    let tab = parts[0] || "home";
+    let param = parts[1] || "";
+
+    const validTabs = ["home", "bills", "bill", "alerts", "neighbors", "settings"];
+    if (!validTabs.includes(tab)) tab = "home";
+
+    $$(".view").forEach((v) => v.classList.toggle("active", v.dataset.view === tab));
+    const navTab = tab === "bill" ? "bills" : tab;
+    $$(".tabbar .tab").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === navTab ? "page" : "false"));
+
+    $("#backBtn").hidden = tab !== "bill";
+    $("#viewTitle").textContent = tab === "home" ? t("appName") : t("tab" + navTab.charAt(0).toUpperCase() + navTab.slice(1));
+    $("#viewSub").textContent = tab === "home" ? t("designedBy") : buildingName();
+
+    if (tab === "home") renderHome();
+    else if (tab === "bills") renderBills();
+    else if (tab === "bill") renderBillDetail(param);
+    else if (tab === "alerts") renderAlerts();
+    else if (tab === "neighbors") renderNeighbors();
+    else if (tab === "settings") renderSettings();
+  }
+
+  // ---------- Init ----------
+  function init() {
+    applyTheme(document.documentElement.getAttribute("data-theme") || "velvet");
+    renderChrome();
+
+    $("#backBtn").onclick = () => history.back();
+    $("#langBtn").onclick = toggleLang;
+    $("#themeBtn").onclick = openThemeSheet;
+    $("#refreshBtn").onclick = () => refreshState(false);
+    $("#rolePill").onclick = () => {
+      if (!state.cloud) {
+        localPreviewAsNeighbor = !localPreviewAsNeighbor;
+        store.set("localNeighborPreview", localPreviewAsNeighbor);
+        renderChrome();
+        route();
+        toast(isOwnerMode() ? t("ownerMode") : (unitDisplay(unitById(myUnitId)) || t("pickApt")));
+        return;
+      }
+      if (isOwnerMode()) go("settings");
+      else openOwnerUnlockSheet();
+    };
+
+    window.addEventListener("hashchange", route);
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      installPromptEvent = e;
+      if ((location.hash || "#home") === "#home") renderHome();
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "BAYTBILLS_OPEN_URL") {
+          const hashPart = String(event.data.url || "").split("#")[1];
+          if (hashPart) location.hash = "#" + hashPart;
+          refreshState(true);
+        }
+      });
+    }
+
+    route();
+    refreshPushSubState();
+    refreshState(true);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>
