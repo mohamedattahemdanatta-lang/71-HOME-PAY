@@ -40,6 +40,7 @@ export interface BillShare {
   paidAt?: string | null;
   refNote?: string;
   reportedAt?: string | null;
+  proofUpdatedAt?: string | null;
 }
 
 export interface BillRecord {
@@ -249,6 +250,7 @@ export function normalizeBill(b: BillRecord): BillRecord {
       paidAt: status === "paid" ? raw?.paidAt || new Date().toISOString() : null,
       refNote: raw?.refNote || "",
       reportedAt: raw?.reportedAt || null,
+      proofUpdatedAt: raw?.proofUpdatedAt || null,
     };
   }
   return {
@@ -365,6 +367,27 @@ export async function getAlerts(groupId = "default"): Promise<AlertRecord[]> {
 export async function saveAlerts(alerts: AlertRecord[], groupId = "default"): Promise<void> {
   const trimmed = alerts.slice(0, 100);
   await dataStore().setJSON(gKey(groupId, "meta/alerts"), trimmed);
+}
+
+export async function savePaymentProof(
+  billId: string,
+  unitId: string,
+  dataUrl: string,
+  groupId = "default"
+): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  await dataStore().setJSON(gKey(groupId, `proof/${billId}/${unitId}`), {
+    dataUrl: dataUrl.slice(0, 800000),
+    updatedAt,
+  });
+  return updatedAt;
+}
+
+export async function getPaymentProof(billId: string, unitId: string, groupId = "default"): Promise<string | null> {
+  const rec = (await dataStore().get(gKey(groupId, `proof/${billId}/${unitId}`), { type: "json" })) as {
+    dataUrl?: string;
+  } | null;
+  return rec && typeof rec.dataUrl === "string" ? rec.dataUrl : null;
 }
 
 export async function getTokenSecret(): Promise<string> {

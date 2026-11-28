@@ -894,6 +894,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       groupNotFoundTitle: "Group Not Found",
       groupNotFoundDesc: "This group link does not exist yet. Check the link or create a new private group below.",
       currentGroupLinkLbl: "This Group's Private Link",
+      attachProofBtn: "Browse Payment Screenshot",
+      changeProofBtn: "Change Screenshot",
+      removeProofBtn: "Remove",
+      proofAttachedTag: "Payment proof attached",
+      viewProofBtn: "View Receipt / Proof",
+      proofModalTitle: "Proof of Payment",
+      openFullImgBtn: "Open Full Image",
     },
     ar: {
       appName: "71 HOME",
@@ -1125,6 +1132,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       groupNotFoundTitle: "المجموعة غير موجودة",
       groupNotFoundDesc: "رابط المجموعة غير موجود. تأكد من الرابط أو أنشئ مجموعة جديدة بالأسفل.",
       currentGroupLinkLbl: "الرابط الخاص بهذه المجموعة",
+      attachProofBtn: "اختيار صورة إثبات الدفع",
+      changeProofBtn: "تغيير الصورة",
+      removeProofBtn: "حذف",
+      proofAttachedTag: "تم إرفاق صورة الإيصال",
+      viewProofBtn: "عرض إثبات الدفع",
+      proofModalTitle: "صورة إثبات الدفع",
+      openFullImgBtn: "فتح الصورة كاملة",
     }
   };
 
@@ -1652,6 +1666,37 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       reader.readAsDataURL(file);
     });
   }
+  function compressScreenshotToDataUrl(file, maxDim = 960) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read screenshot"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Invalid image"));
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function proofImageUrl(bill, uid, sh) {
+    if (!bill || !sh) return "";
+    if (state.cloud && sh.proofUpdatedAt) {
+      const gq = GROUP_ID !== "default" ? `&g=${encodeURIComponent(GROUP_ID)}` : "";
+      return `/api/proof?billId=${encodeURIComponent(bill.id)}&unitId=${encodeURIComponent(uid)}${gq}&v=${encodeURIComponent(sh.proofUpdatedAt)}`;
+    }
+    return sh.proofLocalDataUrl || "";
+  }
   function makeUnitReminderMessage(u) {
     const stats = unitUnpaidStats(u.id);
     const lines = stats.unpaidBills.map(({ bill, remaining }) => `- ${bill.title}: ${fmtMoney(remaining)}`).join("\n");
@@ -2120,6 +2165,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const curUnit = unitById(myUnitId);
     const mySh = curUnit && bill.shares ? bill.shares[curUnit.id] : null;
 
+    let pendingProofDataUrl = "";
     let neighborCardHtml = "";
     if (curUnit && mySh) {
       const myPaid = sharePaid(mySh);
@@ -2127,6 +2173,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const myDep = round2(curUnit.depositBalance || 0);
       const dueAmt = round2(myRem > 0 ? myRem : mySh.amount);
       const ipUrl = billInstapayUrl(bill);
+      const myExistingProof = proofImageUrl(bill, curUnit.id, mySh);
       neighborCardHtml = `
         <div class="card stack-sm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2154,11 +2201,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <div class="field">
               <input type="text" id="payRefInput" placeholder="${esc(t("refPromptPlaceholder"))}" value="${esc(mySh.refNote || "")}" />
             </div>
+            <input type="file" id="payProofFile" accept="image/*" hidden />
+            <button type="button" class="btn btn-block" id="pickProofBtn">📸 ${esc(t(myExistingProof ? "changeProofBtn" : "attachProofBtn"))}</button>
+            <div id="payProofPreviewBox" ${myExistingProof ? "" : "hidden"} style="padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:grid;gap:8px">
+              <img id="payProofImg" src="${esc(myExistingProof)}" alt="Proof of payment" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:#0a0a0f" />
+              <button type="button" class="btn btn-sm btn-danger" id="clearProofBtn">${esc(t("removeProofBtn"))}</button>
+            </div>
             <button type="button" class="btn btn-primary btn-block" id="reportPaidBtn">✓ ${esc(t("iPaidBtn"))}</button>
           ` : mySh.status === "pending_confirm" ? `
             <div class="alert-box alert-warn"><b>⏳ ${esc(t("alreadyReported"))}</b>${mySh.refNote ? `<div>${esc(mySh.refNote)}</div>` : ""}</div>
+            <div class="btn-row">
+              ${myExistingProof ? `<button type="button" class="btn btn-sm" id="myViewProofBtn">🖼️ ${esc(t("viewProofBtn"))}</button>` : ""}
+              <button type="button" class="btn btn-sm" id="lateProofBtn">📸 ${esc(t(myExistingProof ? "changeProofBtn" : "attachProofBtn"))}</button>
+            </div>
+            <input type="file" id="lateProofFile" accept="image/*" hidden />
           ` : `
             <div class="alert-box alert-qc"><b>✓ ${esc(t("paidThanks"))}</b></div>
+            ${myExistingProof ? `<button type="button" class="btn btn-sm" id="myViewProofBtn">🖼️ ${esc(t("viewProofBtn"))}</button>` : ""}
           `}
         </div>
       `;
@@ -2172,6 +2231,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const paidVal = sharePaid(sh);
       const remVal = shareRemaining(sh);
       const depBal = round2(u ? (u.depositBalance || 0) : 0);
+      const pUrl = proofImageUrl(bill, uid, sh);
       return `
         <div class="check-card" style="${isMe ? "border-color:var(--primary)" : ""}">
           <div class="top">
@@ -2180,7 +2240,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
               <div class="muted" style="font-size:13px;margin-top:3px">
                 ${esc(fmtMoney(sh.amount))}${paidVal > 0 && remVal > 0 ? ` • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(paidVal))} • ${esc(t("remainingLbl"))}: <b style="color:var(--red)">${esc(fmtMoney(remVal))}</b>` : ""}${sh.refNote ? ` • ${esc(sh.refNote)}` : ""}
               </div>
-              ${owner && depBal > 0 ? `<div style="margin-top:4px"><span class="badge badge-emerald">💰 ${esc(t("depositLbl"))}: +${esc(fmtMoney(depBal))}</span></div>` : ""}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                ${owner && depBal > 0 ? `<span class="badge badge-emerald">💰 ${esc(t("depositLbl"))}: +${esc(fmtMoney(depBal))}</span>` : ""}
+                ${pUrl ? `<span class="badge badge-cyan">📸 ${esc(t("proofAttachedTag"))}</span>` : ""}
+              </div>
             </div>
             ${statusBadge(sh.status)}
           </div>
@@ -2190,11 +2253,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
                 ? `<button type="button" class="btn btn-sm btn-green" data-pay-set="${esc(uid)}" data-pay-val="paid">✓ ${esc(sh.status === "pending_confirm" ? t("confirmPaid") : t("markPaid"))}</button>`
                 : `<button type="button" class="btn btn-sm" data-pay-set="${esc(uid)}" data-pay-val="unpaid">${esc(t("markUnpaid"))}</button>`
               }
+              ${pUrl ? `<button type="button" class="btn btn-sm" data-view-proof="${esc(uid)}">🖼️ ${esc(t("viewProofBtn"))}</button>` : ""}
               <button type="button" class="btn btn-sm" data-edit-share="${esc(uid)}">✏️ ${esc(t("editShareBtn"))}</button>
               ${remVal > 0 && depBal > 0 ? `<button type="button" class="btn btn-sm btn-amber" data-use-deposit="${esc(uid)}">💰 ${esc(t("useDepositBtn"))}</button>` : ""}
               ${sh.status !== "paid" && u ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, waText))}">💬 ${esc(t("waRemind"))}</a>` : ""}
             </div>
-          ` : ""}
+          ` : (pUrl && isMe ? `
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" data-view-proof="${esc(uid)}">🖼️ ${esc(t("viewProofBtn"))}</button>
+            </div>
+          ` : "")}
         </div>
       `;
     }).join("");
@@ -2245,6 +2313,64 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       if ($("#billCopyAmtBtn")) $("#billCopyAmtBtn").onclick = () => copyAmountForInstaPay(dueAmt);
     }
 
+    if ($("#pickProofBtn")) {
+      $("#pickProofBtn").onclick = () => $("#payProofFile")?.click();
+    }
+    if ($("#payProofFile")) {
+      $("#payProofFile").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingProofDataUrl = await compressScreenshotToDataUrl(file, 960);
+          if ($("#payProofImg")) $("#payProofImg").src = pendingProofDataUrl;
+          if ($("#payProofPreviewBox")) $("#payProofPreviewBox").hidden = false;
+          if ($("#pickProofBtn")) $("#pickProofBtn").textContent = `📸 ${t("changeProofBtn")}`;
+        } catch (err) {
+          toast(err.message || "Could not load screenshot");
+        }
+      };
+    }
+    if ($("#clearProofBtn")) {
+      $("#clearProofBtn").onclick = () => {
+        pendingProofDataUrl = "";
+        if ($("#payProofFile")) $("#payProofFile").value = "";
+        if ($("#payProofImg")) $("#payProofImg").src = "";
+        if ($("#payProofPreviewBox")) $("#payProofPreviewBox").hidden = true;
+        if ($("#pickProofBtn")) $("#pickProofBtn").textContent = `📸 ${t("attachProofBtn")}`;
+      };
+    }
+    if ($("#myViewProofBtn") && curUnit) {
+      $("#myViewProofBtn").onclick = () => openProofViewerSheet(bill, curUnit.id);
+    }
+    if ($("#lateProofBtn")) {
+      $("#lateProofBtn").onclick = () => $("#lateProofFile")?.click();
+    }
+    if ($("#lateProofFile") && curUnit) {
+      $("#lateProofFile").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const proofImage = await compressScreenshotToDataUrl(file, 960);
+          if (state.cloud) {
+            const res = await apiFetch("/api/neighbor/report-paid", {
+              method: "POST",
+              body: JSON.stringify({ billId: bill.id, unitId: curUnit.id, refNote: mySh?.refNote || "", proofImage })
+            });
+            const idx = state.bills.findIndex((x) => x.id === bill.id);
+            if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+          } else {
+            bill.shares[curUnit.id].proofLocalDataUrl = proofImage;
+            bill.shares[curUnit.id].proofUpdatedAt = new Date().toISOString();
+          }
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        } catch (err) { toast(err.message || "Error uploading screenshot"); }
+      };
+    }
+    $$("[data-view-proof]", el).forEach((btn) => {
+      btn.onclick = () => openProofViewerSheet(bill, btn.getAttribute("data-view-proof"));
+    });
+
     if ($("#reportPaidBtn")) {
       $("#reportPaidBtn").onclick = async () => {
         const refNote = ($("#payRefInput")?.value || "").trim();
@@ -2252,7 +2378,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           try {
             const res = await apiFetch("/api/neighbor/report-paid", {
               method: "POST",
-              body: JSON.stringify({ billId: bill.id, unitId: curUnit.id, refNote })
+              body: JSON.stringify({
+                billId: bill.id,
+                unitId: curUnit.id,
+                refNote,
+                proofImage: pendingProofDataUrl || undefined
+              })
             });
             const idx = state.bills.findIndex((x) => x.id === bill.id);
             if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
@@ -2262,6 +2393,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         } else {
           bill.shares[curUnit.id].status = "pending_confirm";
           bill.shares[curUnit.id].refNote = refNote;
+          if (pendingProofDataUrl) {
+            bill.shares[curUnit.id].proofLocalDataUrl = pendingProofDataUrl;
+            bill.shares[curUnit.id].proofUpdatedAt = new Date().toISOString();
+          }
           saveLocalDemoState();
           toast(t("alreadyReported"));
         }
@@ -3783,6 +3918,61 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 
     bindSheetBackdrop(back, false);
     renderStep();
+    openOverlay(back);
+  }
+
+  function openProofViewerSheet(bill, uid) {
+    const sh = bill && bill.shares ? bill.shares[uid] : null;
+    const u = unitById(uid);
+    const pUrl = proofImageUrl(bill, uid, sh);
+    if (!bill || !sh || !pUrl) return;
+    const owner = isOwnerMode();
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>🖼️ ${esc(t("proofModalTitle"))}</h3>
+          <button type="button" class="link-btn" id="closeProofViewer">${esc(t("close"))}</button>
+        </div>
+        <div class="muted" style="font-size:13px;margin-top:6px">
+          <b>${esc(u ? unitDisplay(u) : uid)}</b> • ${esc(bill.title)} (${esc(fmtMoney(sh.amount))})${sh.refNote ? `<br/>📝 ${esc(sh.refNote)}` : ""}
+        </div>
+        <div style="margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#0a0a0f">
+          <img src="${esc(pUrl)}" alt="Proof of payment" style="display:block;width:100%;max-height:60vh;object-fit:contain" />
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(pUrl)}">🔍 ${esc(t("openFullImgBtn"))}</a>
+          ${owner && sh.status !== "paid" ? `<button type="button" class="btn btn-sm btn-green" id="pvConfirmPaidBtn">✓ ${esc(t("confirmPaid"))}</button>` : ""}
+        </div>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeProofViewer", back).onclick = closeOverlay;
+    if ($("#pvConfirmPaidBtn", back)) {
+      $("#pvConfirmPaidBtn", back).onclick = async () => {
+        if (state.cloud) {
+          try {
+            const res = await apiFetch("/api/owner/payments", {
+              method: "POST",
+              body: JSON.stringify({ billId: bill.id, unitId: uid, status: "paid" })
+            });
+            const idx = state.bills.findIndex((x) => x.id === bill.id);
+            if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
+            closeOverlay();
+            saveLocalDemoState();
+            toast(t("savedToast"));
+          } catch (e) { toast(e.message || "Error"); }
+        } else {
+          bill.shares[uid].paidAmount = bill.shares[uid].amount;
+          bill.shares[uid].status = "paid";
+          closeOverlay();
+          saveLocalDemoState();
+          toast(t("savedToast"));
+        }
+      };
+    }
     openOverlay(back);
   }
 

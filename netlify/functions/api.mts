@@ -12,6 +12,7 @@ import {
   getAlerts,
   getBills,
   getConfig,
+  getPaymentProof,
   getTokenSecret,
   getUnits,
   groupExists,
@@ -24,6 +25,7 @@ import {
   saveAlerts,
   saveBills,
   saveConfig,
+  savePaymentProof,
   saveUnits,
   type ShareStatus,
   type UnitRecord,
@@ -155,6 +157,28 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     return new Response(null, {
       status: 302,
       headers: { location: "/icons/icon-192.png", "cache-control": "no-cache" },
+    });
+  }
+
+  if (method === "GET" && path === "/api/proof") {
+    const billId = String(url.searchParams.get("billId") || "").trim();
+    const unitId = String(url.searchParams.get("unitId") || "").trim();
+    if (!billId || !unitId) return errRes("billId and unitId are required", 400);
+    if (groupId !== "default" && !(await groupExists(groupId))) {
+      return errRes("Group not found", 404);
+    }
+    const dataUrl = await getPaymentProof(billId, unitId, groupId);
+    const match = typeof dataUrl === "string"
+      ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+\/=]+)$/)
+      : null;
+    if (!match) return errRes("Payment proof not found", 404);
+    const buf = Buffer.from(match[2], "base64");
+    return new Response(buf, {
+      status: 200,
+      headers: {
+        "content-type": match[1],
+        "cache-control": "no-cache",
+      },
     });
   }
 
@@ -359,10 +383,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
 
   // POST /api/neighbor/report-paid
   if (method === "POST" && path === "/api/neighbor/report-paid") {
-    const body = await readJson<{ billId?: string; unitId?: string; refNote?: string }>(req);
+    const body = await readJson<{ billId?: string; unitId?: string; refNote?: string; proofImage?: string }>(req);
     const billId = String(body?.billId || "").trim();
     const unitId = String(body?.unitId || "").trim();
     const refNote = String(body?.refNote || "").trim().slice(0, 140);
+    const rawProof = typeof body?.proofImage === "string" && body.proofImage.startsWith("data:image/") ? body.proofImage : "";
     if (!billId || !unitId) return errRes("billId and unitId are required", 400);
 
     const [bills, units, cfg] = await Promise.all([getBills(groupId), getUnits(groupId), getConfig(groupId)]);
@@ -372,12 +397,18 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const share = bill.shares[unitId];
     if (!share) return errRes("Apartment share not found on this bill", 404);
 
-    if (share.status !== "paid") {
+    let proofUpdatedAt = share.proofUpdatedAt || null;
+    if (rawProof) {
+      proofUpdatedAt = await savePaymentProof(billId, unitId, rawProof, groupId);
+    }
+
+    if (share.status !== "paid" || rawProof) {
       bill.shares[unitId] = {
         ...share,
-        status: "pending_confirm",
+        status: share.status === "paid" ? "paid" : "pending_confirm",
         refNote: refNote || share.refNote || "",
-        reportedAt: new Date().toISOString(),
+        reportedAt: share.reportedAt || new Date().toISOString(),
+        proofUpdatedAt,
       };
       bills[billIdx] = bill;
       await saveBills(bills, groupId);
@@ -389,9 +420,10 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const ownerSubs = subs.filter((s) => s.role === "owner" || s.unitId === "__owner__");
 
     const remaining = round2(Math.max(0, share.amount - (share.paidAmount || 0)));
+    const proofSuffix = rawProof ? " • Screenshot attached" : "";
     const pushStats = await sendPushToSubscriptions(ownerSubs, {
       title: `Payment Reported • ${unitLabel}`,
-      body: `${bill.title}: ${remaining} ${cfg.currencyEn}${refNote ? ` (${refNote})` : ""}`,
+      body: `${bill.title}: ${remaining} ${cfg.currencyEn}${refNote ? ` (${refNote})` : ""}${proofSuffix}`,
       url: `${groupUrlPrefix}#bill/${bill.id}`,
       tag: `paid-report-${bill.id}-${unitId}`,
       badgeCount: 1,
@@ -737,6 +769,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
             paidAt: status === "paid" ? prev?.paidAt || new Date().toISOString() : null,
             refNote: typeof raw?.refNote === "string" ? raw.refNote : prev?.refNote || "",
             reportedAt: prev?.reportedAt || null,
+            proofUpdatedAt: prev?.proofUpdatedAt || null,
           };
         }
       }
