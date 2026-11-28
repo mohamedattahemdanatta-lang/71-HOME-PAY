@@ -1,0 +1,15 @@
+{
+  "name": "baytbills-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bilingual (EN/AR) Neighborhood & Building Bills PWA with Web Push notifications for iPhone & Android",
+  "scripts": {
+    "dev": "netlify dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "@netlify/functions": "^3.1.0",
+    "web-push": "^3.6.7"
+  }
+}
