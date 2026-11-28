@@ -48,6 +48,19 @@ async function readJson<T = Record<string, unknown>>(req: Request): Promise<T | 
   }
 }
 
+function countUnpaidBillsForUnit(bills: BillRecord[], unitId: string): number {
+  let count = 0;
+  for (const b of bills) {
+    const sh = b.shares && b.shares[unitId];
+    if (!sh) continue;
+    const rem = round2(Math.max(0, Number(sh.amount || 0) - Number(sh.paidAmount || 0)));
+    if (sh.status !== "paid" && sh.status !== "pending_confirm" && rem > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export default async (req: Request, _context: Context): Promise<Response> => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
@@ -55,6 +68,27 @@ export default async (req: Request, _context: Context): Promise<Response> => {
 
   if (method === "GET" && path === "/api/health") {
     return jsonRes({ ok: true, service: "baytbills", ts: new Date().toISOString() });
+  }
+
+  if (method === "GET" && path === "/api/app-icon") {
+    const cfg = await getConfig();
+    const match = typeof cfg.appIcon === "string"
+      ? cfg.appIcon.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+\/=]+)$/)
+      : null;
+    if (match) {
+      const buf = Buffer.from(match[2], "base64");
+      return new Response(buf, {
+        status: 200,
+        headers: {
+          "content-type": match[1],
+          "cache-control": "no-cache",
+        },
+      });
+    }
+    return new Response(null, {
+      status: 302,
+      headers: { location: "/icons/icon-192.png", "cache-control": "no-cache" },
+    });
   }
 
   const secret = await getTokenSecret();
@@ -76,7 +110,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     for (const s of subs) {
       if (s.role === "owner" || s.unitId === "__owner__") {
         ownerPushCount += 1;
-      } else if (s.unitId) {
+      }
+      if (s.unitId && s.unitId !== "__owner__") {
         pushUnitCounts[s.unitId] = (pushUnitCounts[s.unitId] || 0) + 1;
       }
     }
@@ -141,7 +176,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     }
 
     const role = body?.role === "owner" && isOwner ? "owner" : "neighbor";
-    const unitId = role === "owner" ? "__owner__" : String(body?.unitId || "").trim();
+    const rawUnitId = String(body?.unitId || "").trim();
+    const unitId = rawUnitId || (role === "owner" ? "__owner__" : "");
     if (role === "neighbor" && !unitId) {
       return errRes("Select an apartment unit before enabling notifications", 400);
     }
@@ -259,6 +295,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       currencyAr?: string;
       paymentInfoEn?: string;
       paymentInfoAr?: string;
+      instapayUrl?: string;
+      appIcon?: string;
       newPin?: string;
     }>(req);
     if (!body) return errRes("Invalid JSON body", 400);
@@ -281,6 +319,16 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     }
     if (typeof body.paymentInfoAr === "string") {
       cfg.paymentInfoAr = body.paymentInfoAr.trim().slice(0, 240);
+    }
+    if (typeof body.instapayUrl === "string") {
+      cfg.instapayUrl = body.instapayUrl.trim().slice(0, 240);
+    }
+    if (typeof body.appIcon === "string") {
+      if (body.appIcon === "") {
+        cfg.appIcon = "";
+      } else if (body.appIcon.startsWith("data:image/")) {
+        cfg.appIcon = body.appIcon.slice(0, 180000);
+      }
     }
     if (typeof body.newPin === "string" && body.newPin.trim()) {
       const nextPin = body.newPin.trim();
@@ -485,23 +533,40 @@ export default async (req: Request, _context: Context): Promise<Response> => {
           .filter(([, sh]) => sh.status !== "paid" && sh.amount > sh.paidAmount)
           .map(([uid]) => uid);
 
-        const targetSubs = subs.filter(
-          (s) => s.role === "neighbor" && targetUnitIds.includes(s.unitId)
-        );
-
         const sampleShare = targetUnitIds.length ? newBill.shares[targetUnitIds[0]]?.amount : newBill.totalAmount;
-        const alertTitle = `New Bill: ${newBill.title}`;
+        const alertTitle = `71 HOME • ${newBill.title}`;
         const alertBody = newBill.dueDate
           ? `Total ${newBill.totalAmount} ${cfg.currencyEn} (Share ~${sampleShare} ${cfg.currencyEn}). Due ${newBill.dueDate}.`
           : `Total ${newBill.totalAmount} ${cfg.currencyEn} (Share ~${sampleShare} ${cfg.currencyEn}). Tap to view & pay.`;
 
-        pushStats = await sendPushToSubscriptions(targetSubs, {
-          title: alertTitle,
-          body: alertBody,
-          url: `./#bill/${newBill.id}`,
-          tag: `bill-${newBill.id}`,
-          badgeCount: 1,
-        });
+        const perUnitResults = await Promise.all(
+          targetUnitIds.map(async (uid) => {
+            const unitSubs = subs.filter((s) => s.unitId === uid);
+            if (!unitSubs.length) return { targeted: 0, sent: 0, failed: 0, removed: 0 };
+            const sh = newBill.shares[uid];
+            const rem = round2(Math.max(0, Number(sh?.amount || 0) - Number(sh?.paidAmount || 0)));
+            const unit = units.find((u) => u.id === uid);
+            const aptTxt = unit ? `Apt ${unit.aptNumber}: ` : "";
+            const unitBody = newBill.dueDate
+              ? `${aptTxt}${rem} ${cfg.currencyEn} due (${newBill.dueDate}). Tap to view & pay.`
+              : `${aptTxt}${rem} ${cfg.currencyEn} due. Tap to view & pay.`;
+            const badgeCount = Math.max(1, countUnpaidBillsForUnit(bills, uid));
+            return sendPushToSubscriptions(unitSubs, {
+              title: alertTitle,
+              body: unitBody,
+              url: `./#bill/${newBill.id}`,
+              tag: `bill-${newBill.id}`,
+              badgeCount,
+            });
+          })
+        );
+
+        for (const st of perUnitResults) {
+          pushStats.targeted += st.targeted;
+          pushStats.sent += st.sent;
+          pushStats.failed += st.failed;
+          pushStats.removed += st.removed;
+        }
 
         const alertRecord: AlertRecord = {
           id: `a-${randomUUID().slice(0, 8)}`,
@@ -729,18 +794,37 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     }
 
     const matchingSubs = subs.filter((s) => {
-      if (s.role === "owner") return false;
-      if (targetType === "all") return true;
-      return targetUnitIds.includes(s.unitId);
+      if (targetType === "all") return Boolean(s.unitId && s.unitId !== "__owner__") || s.role === "neighbor";
+      return Boolean(s.unitId && targetUnitIds.includes(s.unitId));
     });
 
-    const pushStats = await sendPushToSubscriptions(matchingSubs, {
-      title,
-      body: alertBody,
-      url: body?.billId ? `./#bill/${body.billId}` : "./#alerts",
-      tag: `alert-${Date.now()}`,
-      badgeCount: 1,
-    });
+    const subsByUnit = new Map<string, typeof matchingSubs>();
+    for (const s of matchingSubs) {
+      const k = s.unitId || "general";
+      const arr = subsByUnit.get(k) || [];
+      arr.push(s);
+      subsByUnit.set(k, arr);
+    }
+
+    const pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0 };
+    const alertTag = `alert-${Date.now()}`;
+    const groupResults = await Promise.all(
+      Array.from(subsByUnit.entries()).map(([uid, groupSubs]) =>
+        sendPushToSubscriptions(groupSubs, {
+          title,
+          body: alertBody,
+          url: body?.billId ? `./#bill/${body.billId}` : "./#alerts",
+          tag: alertTag,
+          badgeCount: Math.max(1, countUnpaidBillsForUnit(bills, uid)),
+        })
+      )
+    );
+    for (const st of groupResults) {
+      pushStats.targeted += st.targeted;
+      pushStats.sent += st.sent;
+      pushStats.failed += st.failed;
+      pushStats.removed += st.removed;
+    }
 
     const newAlert: AlertRecord = {
       id: `a-${randomUUID().slice(0, 8)}`,

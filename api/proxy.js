@@ -62,6 +62,8 @@ export default async function handler(req, res) {
 
     const contentType = upstreamRes.headers.get("content-type") || "application/json; charset=utf-8";
     res.setHeader("Content-Type", contentType);
+    const loc = upstreamRes.headers.get("location");
+    if (loc) res.setHeader("Location", loc);
     res.setHeader("Cache-Control", "no-store");
     res.status(upstreamRes.status).send(Buffer.from(await upstreamRes.arrayBuffer()));
   } catch (err) {

@@ -1,5 +1,5 @@
 /* 71 HOME — Offline-First iOS/Android PWA Service Worker with Web Push */
-const CACHE_NAME = "71home-pwa-v3-1";
+const CACHE_NAME = "71home-pwa-v3-7";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -99,9 +99,9 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body,
-    icon: "./icons/icon-192.png",
+    icon: data.icon || "./icons/icon-192.png",
     badge: "./icons/icon-192.png",
-    tag: data.tag || "baytbills-alert",
+    tag: data.tag || "home71-alert",
     renotify: true,
     vibrate: [200, 100, 200],
     data: { url: data.url || "./#alerts" }
@@ -109,11 +109,11 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     (async () => {
-      await self.registration.showNotification(data.title || "BaytBills", options);
+      await self.registration.showNotification(data.title || "71 HOME", options);
       try {
         if (self.navigator && typeof self.navigator.setAppBadge === "function") {
-          const count = Number(data.badgeCount);
-          if (count > 0) await self.navigator.setAppBadge(count);
+          const count = Math.max(1, Number(data.badgeCount) || 1);
+          await self.navigator.setAppBadge(count);
         }
       } catch (e) {}
     })()
@@ -126,11 +126,6 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
-      try {
-        if (self.navigator && typeof self.navigator.clearAppBadge === "function") {
-          await self.navigator.clearAppBadge();
-        }
-      } catch (e) {}
 
       const allClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of allClients) {

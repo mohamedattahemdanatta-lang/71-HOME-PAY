@@ -2,6 +2,8 @@ import { getStore } from "@netlify/blobs";
 import { randomBytes } from "node:crypto";
 import { hashPin, sha256Hex } from "./auth.mts";
 
+export const DEFAULT_INSTAPAY_URL = "https://ipn.eg/S/attanbe/instapay/178cj3";
+
 export interface BuildingConfig {
   buildingNameEn: string;
   buildingNameAr: string;
@@ -9,6 +11,8 @@ export interface BuildingConfig {
   currencyAr: string;
   paymentInfoEn: string;
   paymentInfoAr: string;
+  instapayUrl?: string;
+  appIcon?: string;
   ownerPinSalt: string;
   ownerPinHash: string;
   mustChangePin: boolean;
@@ -161,8 +165,10 @@ function defaultConfig(): BuildingConfig {
     buildingNameAr: "71 HOME — عمارة 71",
     currencyEn: "EGP",
     currencyAr: "ج.م",
-    paymentInfoEn: "InstaPay / Vodafone Cash: 0100-000-0000 • Or cash at Apt 1",
-    paymentInfoAr: "إنستاباي / فودافون كاش: 01000000000 • أو نقداً في شقة 1",
+    paymentInfoEn: "InstaPay: attanbe@instapay • Or cash to building owner",
+    paymentInfoAr: "إنستاباي: attanbe@instapay • أو نقداً لمالك العمارة",
+    instapayUrl: DEFAULT_INSTAPAY_URL,
+    appIcon: "",
     ownerPinSalt: salt,
     ownerPinHash: hash,
     mustChangePin: true,
@@ -316,6 +322,8 @@ export function sanitizeConfig(cfg: BuildingConfig) {
     currencyAr: cfg.currencyAr,
     paymentInfoEn: cfg.paymentInfoEn,
     paymentInfoAr: cfg.paymentInfoAr,
+    instapayUrl: typeof cfg.instapayUrl === "string" ? cfg.instapayUrl : DEFAULT_INSTAPAY_URL,
+    appIcon: typeof cfg.appIcon === "string" ? cfg.appIcon : "",
     mustChangePin: cfg.mustChangePin,
   };
 }

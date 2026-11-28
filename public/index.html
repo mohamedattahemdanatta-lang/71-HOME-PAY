@@ -11,10 +11,10 @@
   <meta name="apple-mobile-web-app-title" content="71 HOME" />
   <meta name="application-name" content="71 HOME" />
   <meta name="format-detection" content="telephone=no" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
+  <link rel="manifest" href="./manifest.webmanifest?v=4" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png?v=4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=4" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=4" />
   <title>71 HOME — Building &amp; Neighbor Bills</title>
   <script>
     try {
@@ -249,6 +249,7 @@ main#views {
 .btn-green { background: var(--green-soft); color: var(--green); border-color: transparent; }
 .btn-amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
 .btn-danger { color: var(--red); border-color: rgba(251, 113, 133, 0.35); }
+.btn-instapay { background: linear-gradient(135deg, #6d28d9 0%, #9333ea 52%, #ea580c 100%); color: #ffffff !important; border: 0 !important; box-shadow: 0 4px 14px rgba(147, 51, 234, 0.32); }
 .btn-sm { min-height: 38px; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }
 .btn-block { width: 100%; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -551,8 +552,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   <!-- Navigation: bottom tab bar on phones, left sidebar on laptops -->
   <nav class="tabbar" aria-label="Main">
     <div class="brand">
-      <img src="./icons/icon-192.png" alt="71 HOME" class="brand-mark-img" /><b id="brandName">71 HOME</b>
+      <img id="brandLogo" src="./icons/icon-192.png?v=4" alt="71 HOME" class="brand-mark-img" /><b id="brandName">71 HOME</b>
       <small id="brandSub">Building &amp; Neighbor Bills</small>
+      <small id="brandCredit" style="margin-top:2px;color:var(--primary);font-weight:600">Designed by Mohamed Atta</small>
     </div>
     <a class="tab" href="#home" data-tab="home">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
@@ -579,7 +581,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   <div class="app-col">
     <header class="appbar">
       <button type="button" class="icon-btn" id="backBtn" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="appbar-title"><b id="viewTitle">71 HOME</b><small id="viewSub">71 HOME</small></div>
+      <img id="appbarLogo" src="./icons/icon-192.png?v=4" alt="71 HOME" style="width:36px;height:36px;border-radius:9px;object-fit:cover;flex:none;margin-inline-start:4px" />
+      <div class="appbar-title"><b id="viewTitle">71 HOME</b><small id="viewSub">Designed by Mohamed Atta</small></div>
       <button type="button" class="role-pill" id="rolePill">Apt ?</button>
       <button type="button" class="lang-pill" id="langBtn" title="Switch Arabic / English">عربي</button>
       <button type="button" class="icon-btn" id="refreshBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
@@ -836,6 +839,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       shareInviteStep3: "Android neighbors: open in Chrome → Install App → Allow Notifications.",
       copyLinkBtn: "Copy App Link",
       shareWhatsAppBtn: "Send Invite on WhatsApp",
+      designedBy: "Designed by Mohamed Atta",
+      welcomeSetupTitle: "Welcome to 71 HOME",
+      welcomeStep1: "Step 1: Tap your apartment",
+      welcomeStep2Push: "Step 2: Activate Bill Alerts & Red Badge",
+      welcomeStep2Desc: "Allow notifications so your phone shows lock-screen alerts and the red (1) icon badge whenever a new bill is added.",
+      welcomeEnableBtn: "Enable Bill Notifications",
+      welcomeIosStepTitle: "Step 2 on iPhone: Add to Home Screen",
+      welcomeIosStepBody: "1. Tap Share (↑) at the bottom of Safari.\n2. Tap 'Add to Home Screen' → Add.\n3. Open the 71 HOME icon on your Home Screen and tap Enable Alerts.",
+      welcomeSkipBtn: "Continue to App",
+      changeAptBtn: "Change Apartment",
+      ownerLoginLink: "I am the Building Owner (Enter PIN)",
+      instapayBtn: "Pay via InstaPay",
+      instapayPayWord: "Pay",
+      instapayViaWord: "via InstaPay",
+      instapayCopyAmtBtn: "Copy Amount",
+      instapayCopiedToast: "Amount copied! Paste it in InstaPay (attanbe@instapay), then return here & tap I Paid.",
+      instapayBoxTitle: "Pay Directly via InstaPay",
+      instapayBoxDesc: "Tap below to open InstaPay directly — your exact amount is copied so you can paste & send.",
+      instapayUrlLbl: "InstaPay Direct Payment Link",
+      appIconTitle: "App Icon",
+      changeIconBtn: "Change App Icon",
+      resetIconBtn: "Reset Default Icon",
+      appIconHint: "Updates the icon inside the app immediately. To update an already-installed iPhone Home Screen icon, delete & re-add it from Safari.",
     },
     ar: {
       appName: "71 HOME",
@@ -1031,6 +1057,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       shareInviteStep3: "لأجهزة أندرويد: افتح الرابط في Chrome ← تثبيت التطبيق ← السماح بالإشعارات.",
       copyLinkBtn: "نسخ رابط التطبيق",
       shareWhatsAppBtn: "إرسال الدعوة على واتساب",
+      designedBy: "تصميم محمد عطا",
+      welcomeSetupTitle: "أهلاً بك في 71 HOME",
+      welcomeStep1: "الخطوة 1: اختر شقتك",
+      welcomeStep2Push: "الخطوة 2: تفعيل إشعارات الفواتير والشارة الحمراء",
+      welcomeStep2Desc: "اسمح بالإشعارات ليصلك تنبيه فوري وتظهر الشارة الحمراء (1) على أيقونة التطبيق عند إضافة أي فاتورة جديدة.",
+      welcomeEnableBtn: "تفعيل إشعارات الفواتير الآن",
+      welcomeIosStepTitle: "الخطوة 2 للآيفون: أضف للشاشة الرئيسية",
+      welcomeIosStepBody: "1. اضغط زر المشاركة (↑) أسفل متصفح Safari.\n2. اختر (إضافة إلى الشاشة الرئيسية / Add to Home Screen).\n3. افتح أيقونة 71 HOME من الشاشة الرئيسية واضغط تفعيل الإشعارات.",
+      welcomeSkipBtn: "الدخول للتطبيق",
+      changeAptBtn: "تغيير الشقة",
+      ownerLoginLink: "أنا مالك العمارة (إدخال الرقم السري)",
+      instapayBtn: "الدفع عبر إنستاباي",
+      instapayPayWord: "ادفع",
+      instapayViaWord: "عبر إنستاباي",
+      instapayCopyAmtBtn: "نسخ المبلغ",
+      instapayCopiedToast: "تم نسخ المبلغ! الصقه في إنستاباي (attanbe@instapay) ثم ارجع واضغط تم الدفع.",
+      instapayBoxTitle: "الدفع المباشر عبر إنستاباي",
+      instapayBoxDesc: "اضغط بالأسفل للانتقال مباشرة إلى إنستاباي — يتم نسخ المبلغ المطلوب لتلصقه وتدفع فوراً.",
+      instapayUrlLbl: "رابط الدفع المباشر عبر إنستاباي",
+      appIconTitle: "أيقونة التطبيق",
+      changeIconBtn: "تغيير أيقونة التطبيق",
+      resetIconBtn: "استعادة الأيقونة الافتراضية",
+      appIconHint: "تتغير الأيقونة داخل التطبيق فوراً. لتحديث أيقونة الشاشة الرئيسية المثبّتة مسبقاً على الآيفون، احذف الاختصار وأعد إضافته من سفاري.",
     }
   };
 
@@ -1047,8 +1096,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         buildingNameAr: "71 HOME — عمارة 71",
         currencyEn: "EGP",
         currencyAr: "ج.م",
-        paymentInfoEn: "InstaPay / Vodafone Cash: 0100-000-0000 • Or cash at Apt 1",
-        paymentInfoAr: "إنستاباي / فودافون كاش: 01000000000 • أو نقداً في شقة 1",
+        paymentInfoEn: "InstaPay: attanbe@instapay • Or cash to building owner",
+        paymentInfoAr: "إنستاباي: attanbe@instapay • أو نقداً لمالك العمارة",
+        instapayUrl: "https://ipn.eg/S/attanbe/instapay/178cj3",
+        appIcon: "",
         mustChangePin: true,
       },
       units: [
@@ -1115,6 +1166,31 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   }
   function payInfo() {
     return lang === "ar" ? state.config.paymentInfoAr : state.config.paymentInfoEn;
+  }
+  const DEFAULT_INSTAPAY_URL = "https://ipn.eg/S/attanbe/instapay/178cj3";
+  function instapayUrl() {
+    const v = state.config && typeof state.config.instapayUrl === "string" ? state.config.instapayUrl.trim() : DEFAULT_INSTAPAY_URL;
+    return v;
+  }
+  function copyAmountForInstaPay(amt) {
+    const clean = String(round2(amt));
+    try { if (navigator.clipboard) navigator.clipboard.writeText(clean).catch(() => {}); } catch {}
+    toast(`${t("instapayCopiedToast")} (${fmtMoney(amt)})`);
+  }
+  function appIconSrc() {
+    return (state.config && state.config.appIcon) ? state.config.appIcon : "./icons/icon-192.png?v=4";
+  }
+  function applyAppIcon() {
+    const src = appIconSrc();
+    if ($("#brandLogo")) $("#brandLogo").src = src;
+    if ($("#appbarLogo")) $("#appbarLogo").src = src;
+    const hasCustom = Boolean(state.config && state.config.appIcon);
+    const linkHref = hasCustom
+      ? (state.cloud ? `/api/app-icon?v=${state.config.appIcon.length}` : src)
+      : "./icons/apple-touch-icon-180.png?v=4";
+    $$('link[rel="apple-touch-icon"], link[rel="icon"]').forEach((lnk) => {
+      lnk.href = hasCustom ? linkHref : (lnk.getAttribute("rel") === "apple-touch-icon" ? "./icons/apple-touch-icon-180.png?v=4" : "./icons/icon-192.png?v=4");
+    });
   }
   function fmtMoney(n) {
     const val = Math.round((Number(n) || 0) * 100) / 100;
@@ -1198,12 +1274,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           store.del("ownerToken");
         }
         store.set("cachedState", state);
-        if (!myUnitId && state.units.length) {
-          myUnitId = state.units[0].id;
-          store.set("unitId", myUnitId);
+        if (myUnitId && !state.units.some((u) => u.id === myUnitId)) {
+          myUnitId = "";
+          store.del("unitId");
         }
         renderChrome();
         route();
+        if (!isOwnerMode() && !myUnitId && overlays.length === 0) {
+          openNeighborWelcomeSheet();
+        }
         if (!silent) toast(t("cloudSynced"));
         return true;
       }
@@ -1313,7 +1392,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         method: "POST",
         body: JSON.stringify({
           subscription: subJson,
-          unitId: role === "owner" ? "__owner__" : myUnitId,
+          unitId: myUnitId || (role === "owner" ? "__owner__" : ""),
           role,
           deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Desktop/Web")
         })
@@ -1336,7 +1415,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         method: "POST",
         body: JSON.stringify({
           subscription: sub.toJSON(),
-          unitId: role === "owner" ? "__owner__" : myUnitId,
+          unitId: myUnitId || (role === "owner" ? "__owner__" : ""),
           role,
           deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Web")
         })
@@ -1505,10 +1584,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const lines = stats.unpaidBills.map(({ bill, remaining }) => `- ${bill.title}: ${fmtMoney(remaining)}`).join("\n");
     const depLineEn = stats.depositBalance > 0 ? `\nAdvance Deposit: -${fmtMoney(stats.depositBalance)}\nNet to Pay: ${fmtMoney(stats.netToPay)}` : "";
     const depLineAr = stats.depositBalance > 0 ? `\nرصيد المقدم: -${fmtMoney(stats.depositBalance)}\nالصافي المطلوب دفعه: ${fmtMoney(stats.netToPay)}` : "";
+    const ipUrl = instapayUrl();
+    const ipLineEn = ipUrl ? `\n⚡ Pay via InstaPay: ${ipUrl}` : "";
+    const ipLineAr = ipUrl ? `\n⚡ الدفع المباشر عبر إنستاباي: ${ipUrl}` : "";
     if (lang === "ar") {
-      return `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nتذكير بفواتير ${buildingName()} المستحقة:\n${lines || "-"}\nإجمالي الفواتير: ${fmtMoney(stats.billsDue)}${depLineAr}\n${payInfo()}\nرابط التطبيق: ${location.origin}`;
+      return `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nتذكير بفواتير ${buildingName()} المستحقة:\n${lines || "-"}\nإجمالي الفواتير: ${fmtMoney(stats.billsDue)}${depLineAr}\n${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`;
     }
-    return `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nFriendly reminder for ${buildingName()} bills due:\n${lines || "-"}\nBills total: ${fmtMoney(stats.billsDue)}${depLineEn}\n${payInfo()}\nApp: ${location.origin}`;
+    return `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nFriendly reminder for ${buildingName()} bills due:\n${lines || "-"}\nBills total: ${fmtMoney(stats.billsDue)}${depLineEn}\n${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
   }
 
   // ---------- Chrome & Language & Theme ----------
@@ -1521,6 +1603,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     });
     $("#brandName").textContent = t("appName");
     $("#brandSub").textContent = buildingName();
+    if ($("#brandCredit")) $("#brandCredit").textContent = t("designedBy");
+    applyAppIcon();
     $("#langBtn").textContent = lang === "ar" ? "EN" : "عربي";
 
     const pill = $("#rolePill");
@@ -1559,6 +1643,26 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     } else {
       billsDot.hidden = true;
     }
+    syncAppBadge();
+  }
+
+  function syncAppBadge() {
+    try {
+      if (!("setAppBadge" in navigator)) return;
+      let badgeCount = 0;
+      if (isOwnerMode()) {
+        const pendingReports = state.bills.filter((b) => billSummary(b).pendingCount > 0).length;
+        const myUnpaid = myUnitId ? unitUnpaidStats(myUnitId).unpaidCount : 0;
+        badgeCount = pendingReports + myUnpaid;
+      } else if (myUnitId) {
+        badgeCount = unitUnpaidStats(myUnitId).unpaidCount;
+      }
+      if (badgeCount > 0) {
+        navigator.setAppBadge(badgeCount).catch(() => {});
+      } else if ("clearAppBadge" in navigator) {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    } catch {}
   }
 
   // ---------- Views ----------
@@ -1576,6 +1680,30 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       }, 0);
       const totalDepositsHeld = state.units.reduce((sum, u) => sum + Math.max(0, Number(u.depositBalance || 0)), 0);
       const pendingConfirmCount = state.bills.reduce((cnt, b) => cnt + billSummary(b).pendingCount, 0);
+      const myAptStats = curUnit ? unitUnpaidStats(curUnit.id) : null;
+      const myAptCardHtml = curUnit && myAptStats ? `
+        <div class="card stack-sm" style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              ${unitAvatarHtml(curUnit, "apt-avatar-sm")}
+              <div style="min-width:0">
+                <span class="badge badge-cyan">${esc(t("myAptBadge"))}</span>
+                <b style="display:block;font-size:15px;margin-top:2px">${esc(unitDisplay(curUnit))}</b>
+              </div>
+            </div>
+            <b style="font:700 18px var(--font-mono);color:${myAptStats.netToPay > 0 ? "var(--red)" : "var(--green)"}">${esc(myAptStats.netToPay > 0 ? fmtMoney(myAptStats.netToPay) : (myAptStats.netCredit > 0 ? `+${fmtMoney(myAptStats.netCredit)}` : `✓ ${t("settledLbl")}`))}</b>
+          </div>
+          <div class="btn-row">
+            ${myAptStats.netToPay > 0 && instapayUrl() ? `<a class="btn btn-sm btn-instapay" id="ownerMyInstaPayBtn" target="_blank" rel="noopener" href="${esc(instapayUrl())}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(myAptStats.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
+            <button type="button" class="btn btn-sm" id="ownerOpenMyAptBtn">${esc(t("viewMyBills"))}</button>
+          </div>
+        </div>
+      ` : `
+        <div class="alert-box alert-info" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>🏠 ${esc(t("selectMyAptDesc"))}</span>
+          <a class="btn btn-sm btn-primary" href="#neighbors">${esc(t("pickApt"))}</a>
+        </div>
+      `;
       heroHtml = `
         <div class="card hero-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1594,6 +1722,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <button type="button" class="btn ghost" id="homeSendAlertBtn">${esc(t("sendAlertBtn"))}</button>
           </div>
         </div>
+        ${myAptCardHtml}
       `;
     } else {
       const stats = curUnit ? unitUnpaidStats(curUnit.id) : { billsDue: 0, depositBalance: 0, netToPay: 0, netCredit: 0, unpaidCount: 0, pendingCount: 0 };
@@ -1620,6 +1749,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <h1 style="margin-top:8px">${esc(heroMain)}</h1>
           <p>${esc(subParts)}</p>
           <div class="btn-row">
+            ${curUnit && stats.netToPay > 0 && instapayUrl() ? `<a class="btn btn-instapay" id="homeInstaPayBtn" target="_blank" rel="noopener" href="${esc(instapayUrl())}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(stats.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
             <a class="btn" href="#bills">${esc(t("viewMyBills"))}</a>
             <button type="button" class="btn ghost" id="homePushBtn">${sub ? `🔔 ${esc(t("pushActive"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
           </div>
@@ -1689,7 +1819,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     // Apartment Bubbles on Main Menu
     const aptBubblesHtml = state.units.filter((u) => u.active).map((u) => {
       const st = unitUnpaidStats(u.id);
-      const isMe = !owner && myUnitId === u.id;
+      const isMe = myUnitId === u.id;
       const orbCls = isMe ? "me" : (st.billsDue > 0 ? "due" : (st.pendingCount > 0 ? "warn" : "ok"));
       const amtCls = st.billsDue > 0 ? "due" : "ok";
       const amtTxt = st.billsDue > 0
@@ -1737,7 +1867,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="section-title"><h2>${esc(t("recentAlertsTitle"))}</h2><a href="#alerts">${esc(t("seeAll"))}</a></div>
           <div class="list">${latestAlerts || `<div class="card empty">${esc(t("noAlerts"))}</div>`}</div>
         </div>
-        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}</div>
+        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
       </div>
     `;
 
@@ -1751,7 +1881,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 
     if ($("#homeNewBillBtn")) $("#homeNewBillBtn").onclick = () => openBillEditorSheet();
     if ($("#homeSendAlertBtn")) $("#homeSendAlertBtn").onclick = () => go("alerts");
+    if ($("#ownerMyInstaPayBtn") && curUnit) {
+      const myDueNet = unitUnpaidStats(curUnit.id).netToPay;
+      $("#ownerMyInstaPayBtn").onclick = () => copyAmountForInstaPay(myDueNet);
+    }
+    if ($("#ownerOpenMyAptBtn") && curUnit) {
+      $("#ownerOpenMyAptBtn").onclick = () => openUnitDetailSheet(curUnit);
+    }
     if ($("#homePickAptBtn")) $("#homePickAptBtn").onclick = () => go("neighbors");
+    if ($("#homeInstaPayBtn") && curUnit) {
+      const dueNet = unitUnpaidStats(curUnit.id).netToPay;
+      $("#homeInstaPayBtn").onclick = () => copyAmountForInstaPay(dueNet);
+    }
     if ($("#homePushBtn")) $("#homePushBtn").onclick = () => sub ? sendTestPush() : enablePushForCurrentDevice();
     if ($("#bannerPushBtn")) $("#bannerPushBtn").onclick = () => enablePushForCurrentDevice();
     if ($("#pwaInstallBtn")) $("#pwaInstallBtn").onclick = async () => {
@@ -1888,16 +2029,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const mySh = curUnit && bill.shares ? bill.shares[curUnit.id] : null;
 
     let neighborCardHtml = "";
-    if (!owner && curUnit && mySh) {
+    if (curUnit && mySh) {
       const myPaid = sharePaid(mySh);
       const myRem = shareRemaining(mySh);
       const myDep = round2(curUnit.depositBalance || 0);
+      const dueAmt = round2(myRem > 0 ? myRem : mySh.amount);
+      const ipUrl = instapayUrl();
       neighborCardHtml = `
         <div class="card stack-sm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div>
               <span class="muted" style="font-size:13px">${esc(unitDisplay(curUnit))} • ${esc(myPaid > 0 && myRem > 0 ? t("remainingLbl") : t("billYourShare"))}</span>
-              <h2 style="font-size:26px;font-family:var(--font-mono);margin-top:2px">${esc(fmtMoney(myPaid > 0 && myRem > 0 ? myRem : mySh.amount))}</h2>
+              <h2 style="font-size:26px;font-family:var(--font-mono);margin-top:2px">${esc(fmtMoney(dueAmt))}</h2>
               ${myPaid > 0 && myRem > 0 ? `<div class="muted" style="font-size:12.5px">${esc(t("billYourShare"))}: ${esc(fmtMoney(mySh.amount))} • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(myPaid))}</div>` : ""}
               ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650;margin-top:2px">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
             </div>
@@ -1908,6 +2051,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <div>${esc(payInfo())}</div>
           </div>
           ${mySh.status === "unpaid" || mySh.status === "partial" ? `
+            ${ipUrl ? `
+              <div class="stack-sm" style="padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border)">
+                <b style="font-size:14px">⚡ ${esc(t("instapayBoxTitle"))}</b>
+                <span class="muted" style="font-size:12.5px">${esc(t("instapayBoxDesc"))}</span>
+                <a class="btn btn-instapay btn-block" id="billInstaPayBtn" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(dueAmt))} ${esc(t("instapayViaWord"))}</a>
+                <button type="button" class="btn btn-sm btn-block" id="billCopyAmtBtn">📋 ${esc(t("instapayCopyAmtBtn"))} (${esc(fmtMoney(dueAmt))})</button>
+              </div>
+            ` : ""}
             <div class="field">
               <input type="text" id="payRefInput" placeholder="${esc(t("refPromptPlaceholder"))}" value="${esc(mySh.refNote || "")}" />
             </div>
@@ -1924,7 +2075,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const sharesRows = Object.entries(bill.shares || {}).map(([uid, sh]) => {
       const u = unitById(uid);
       const uName = u ? (u.name ? `${aptLabel(u)} — ${u.name}` : aptLabel(u)) : uid;
-      const isMe = !owner && myUnitId === uid;
+      const isMe = myUnitId === uid;
       const waText = u ? makeUnitReminderMessage(u) : "";
       const paidVal = sharePaid(sh);
       const remVal = shareRemaining(sh);
@@ -1994,6 +2145,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         </div>
       </div>
     `;
+
+    if (mySh) {
+      const remAmt = shareRemaining(mySh);
+      const dueAmt = round2(remAmt > 0 ? remAmt : mySh.amount);
+      if ($("#billInstaPayBtn")) $("#billInstaPayBtn").onclick = () => copyAmountForInstaPay(dueAmt);
+      if ($("#billCopyAmtBtn")) $("#billCopyAmtBtn").onclick = () => copyAmountForInstaPay(dueAmt);
+    }
 
     if ($("#reportPaidBtn")) {
       $("#reportPaidBtn").onclick = async () => {
@@ -2298,7 +2456,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const cards = state.units.map((u) => {
       const stats = unitUnpaidStats(u.id);
       const pushCnt = (state.pushUnitCounts && state.pushUnitCounts[u.id]) || 0;
-      const isMe = !owner && myUnitId === u.id;
+      const isMe = myUnitId === u.id;
       const waMsg = makeUnitReminderMessage(u);
       const netColor = stats.netToPay > 0 ? "var(--red)" : "var(--green)";
       const netText = stats.netToPay > 0
@@ -2331,6 +2489,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             ${!owner ? `
               <button type="button" class="btn btn-sm ${isMe ? "btn-primary" : ""}" data-pick-unit="${esc(u.id)}">${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
             ` : `
+              <button type="button" class="btn btn-sm ${isMe ? "btn-primary" : ""}" data-pick-unit="${esc(u.id)}">🏠 ${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
               <button type="button" class="btn btn-sm btn-amber" data-deposit-unit="${esc(u.id)}">💰 ${esc(t("manageDepositBtn"))}</button>
               <button type="button" class="btn btn-sm" data-edit-unit="${esc(u.id)}">✏️ ${esc(t("edit"))}</button>
               <button type="button" class="btn btn-sm btn-primary" data-push-unit="${esc(u.id)}">🔔 ${esc(t("sendAlertBtn"))}</button>
@@ -2425,6 +2584,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <h3>👑 ${esc(t("ownerMode"))}</h3>
             <span class="badge badge-emerald">${state.ownerPushCount || 0} ${esc(t("pushActiveTag"))}</span>
           </div>
+          <div class="field">
+            <label>🏠 ${esc(t("myAptBadge"))} (${esc(t("selectMyAptTitle"))})</label>
+            <select id="ownerMyUnitSelect">
+              <option value="">— ${esc(t("pickApt"))} —</option>
+              ${state.units.filter((u) => u.active).map((u) => `<option value="${esc(u.id)}" ${myUnitId === u.id ? "selected" : ""}>${esc(unitDisplay(u))}</option>`).join("")}
+            </select>
+          </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" id="settingsEnableOwnerPush">🔔 ${esc(t("enablePushBtn"))} (${esc(t("ownerMode"))})</button>
             <button type="button" class="btn btn-danger" id="ownerLogoutBtn">${esc(t("lockBtn"))}</button>
@@ -2432,6 +2598,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         </div>
         <div class="card stack-sm">
           <h3>🏢 ${esc(t("buildingSettingsTitle"))}</h3>
+          <div style="display:flex;align-items:center;gap:14px;padding:10px;background:var(--surface-2);border-radius:14px">
+            <img id="cfgIconPreview" src="${esc(appIconSrc())}" alt="71 HOME" style="width:62px;height:62px;border-radius:14px;object-fit:cover;flex:none;border:2px solid var(--primary)" />
+            <div style="flex:1;display:grid;gap:6px">
+              <b style="font-size:14px">🖼️ ${esc(t("appIconTitle"))}</b>
+              <input type="file" id="cfgIconFile" accept="image/*" hidden />
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-sm btn-primary" id="cfgPickIconBtn">📷 ${esc(t("changeIconBtn"))}</button>
+                <button type="button" class="btn btn-sm btn-danger" id="cfgResetIconBtn" ${state.config.appIcon ? "" : "hidden"}>${esc(t("resetIconBtn"))}</button>
+              </div>
+              <small class="muted" style="font-size:11.5px;line-height:1.35">${esc(t("appIconHint"))}</small>
+            </div>
+          </div>
           <div class="fields">
             <div class="field"><label>${esc(t("buildingEnLbl"))}</label><input type="text" id="cfgNameEn" value="${esc(state.config.buildingNameEn)}" /></div>
             <div class="field"><label>${esc(t("buildingArLbl"))}</label><input type="text" id="cfgNameAr" value="${esc(state.config.buildingNameAr)}" /></div>
@@ -2439,6 +2617,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <div class="field"><label>${esc(t("currencyArLbl"))}</label><input type="text" id="cfgCurAr" value="${esc(state.config.currencyAr)}" /></div>
             <div class="field full"><label>${esc(t("payInfoEnLbl"))}</label><textarea id="cfgPayEn">${esc(state.config.paymentInfoEn)}</textarea></div>
             <div class="field full"><label>${esc(t("payInfoArLbl"))}</label><textarea id="cfgPayAr">${esc(state.config.paymentInfoAr)}</textarea></div>
+            <div class="field full"><label>${esc(t("instapayUrlLbl"))}</label><input type="text" id="cfgInstapayUrl" value="${esc(instapayUrl())}" placeholder="https://ipn.eg/S/..." /></div>
             <div class="field full"><label>${esc(t("newPinLbl"))}</label><input type="password" inputmode="numeric" id="cfgNewPin" placeholder="••••" /></div>
           </div>
           <button type="button" class="btn btn-primary btn-block" id="saveCfgBtn">${esc(t("saveSettingsBtn"))}</button>
@@ -2476,6 +2655,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <button type="button" class="btn" id="toggleLangSettingsBtn">${lang === "ar" ? "English" : "العربية"}</button>
           </div>
         </div>
+        <div class="credit">${esc(t("appName"))} • ${esc(buildingName())}<br/><strong style="color:var(--primary)">${esc(t("designedBy"))}</strong></div>
       </div>
     `;
 
@@ -2524,6 +2704,59 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     if ($("#settingsEnableOwnerPush")) {
       $("#settingsEnableOwnerPush").onclick = () => enablePushForCurrentDevice("owner");
     }
+    if ($("#ownerMyUnitSelect")) {
+      $("#ownerMyUnitSelect").onchange = async (e) => {
+        myUnitId = e.target.value || "";
+        if (myUnitId) store.set("unitId", myUnitId);
+        else store.del("unitId");
+        renderChrome();
+        renderSettings();
+        await syncExistingPushUnit();
+        const u = unitById(myUnitId);
+        if (u) toast(unitDisplay(u));
+      };
+    }
+
+    if ($("#cfgPickIconBtn")) {
+      $("#cfgPickIconBtn").onclick = () => $("#cfgIconFile")?.click();
+    }
+    if ($("#cfgIconFile")) {
+      $("#cfgIconFile").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageToDataUrl(file, 256);
+          if (state.cloud) {
+            const res = await apiFetch("/api/owner/settings", { method: "POST", body: JSON.stringify({ appIcon: dataUrl }) });
+            state.config = res.config;
+          } else {
+            state.config.appIcon = dataUrl;
+          }
+          saveLocalDemoState();
+          applyAppIcon();
+          toast(t("savedToast"));
+        } catch (err) {
+          toast(err.message || "Could not update app icon");
+        }
+      };
+    }
+    if ($("#cfgResetIconBtn")) {
+      $("#cfgResetIconBtn").onclick = async () => {
+        try {
+          if (state.cloud) {
+            const res = await apiFetch("/api/owner/settings", { method: "POST", body: JSON.stringify({ appIcon: "" }) });
+            state.config = res.config;
+          } else {
+            state.config.appIcon = "";
+          }
+          saveLocalDemoState();
+          applyAppIcon();
+          toast(t("savedToast"));
+        } catch (err) {
+          toast(err.message || "Could not reset app icon");
+        }
+      };
+    }
 
     if ($("#saveCfgBtn")) {
       $("#saveCfgBtn").onclick = async () => {
@@ -2534,6 +2767,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           currencyAr: $("#cfgCurAr").value.trim(),
           paymentInfoEn: $("#cfgPayEn").value.trim(),
           paymentInfoAr: $("#cfgPayAr").value.trim(),
+          instapayUrl: $("#cfgInstapayUrl").value.trim(),
           newPin: $("#cfgNewPin").value.trim()
         };
         if (state.cloud) {
@@ -2984,14 +3218,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const owner = isOwnerMode();
     const stats = unitUnpaidStats(unit.id);
     const waMsg = makeUnitReminderMessage(unit);
-    const isMe = !owner && myUnitId === unit.id;
 
     const back = document.createElement("div");
     back.className = "sheet-back";
 
     function renderDetailBody() {
       const u = unitById(unit.id) || unit;
+      const isMe = myUnitId === u.id;
       const st = unitUnpaidStats(u.id);
+      const ipUrl = instapayUrl();
       const unpaidRows = st.unpaidBills.length
         ? st.unpaidBills.map(({ bill, share, remaining }) => {
             const c = catObj(bill.category);
@@ -3008,6 +3243,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
                 </div>
                 <div class="btn-row">
                   <button type="button" class="btn btn-sm" data-ud-open-bill="${esc(bill.id)}">${esc(t("openBillWord"))} →</button>
+                  ${(!owner || isMe) && ipUrl ? `<a class="btn btn-sm btn-instapay" data-ud-instapay="${esc(remaining)}" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(remaining))}</a>` : ""}
                   ${owner ? `<button type="button" class="btn btn-sm btn-green" data-ud-mark-paid="${esc(bill.id)}">✓ ${esc(t("markPaid"))}</button>` : ""}
                   ${owner && u.depositBalance > 0 ? `<button type="button" class="btn btn-sm btn-amber" data-ud-use-dep="${esc(bill.id)}">💰 ${esc(t("useDepositBtn"))}</button>` : ""}
                 </div>
@@ -3038,11 +3274,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           ${u.depositNote ? `<div class="muted" style="font-size:12.5px;margin-top:6px">📝 ${esc(u.depositNote)}</div>` : ""}
           <div class="btn-row" style="margin-top:12px">
             ${owner ? `
+              ${isMe && st.netToPay > 0 && ipUrl ? `<a class="btn btn-instapay btn-block" id="udInstaPayAllBtn" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(st.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
+              <button type="button" class="btn btn-sm ${isMe ? "btn-primary" : ""}" id="udPickMeBtn">🏠 ${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
               <button type="button" class="btn btn-sm" id="udEditBtn">✏️ ${esc(t("editAptAndPhotoBtn"))}</button>
               <button type="button" class="btn btn-sm btn-amber" id="udDepBtn">💰 ${esc(t("manageDepositBtn"))}</button>
               <button type="button" class="btn btn-sm btn-primary" id="udPushBtn">🔔 ${esc(t("sendAlertBtn"))}</button>
               <a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, makeUnitReminderMessage(u)))}">💬 ${esc(t("waRemind"))}</a>
             ` : `
+              ${st.netToPay > 0 && ipUrl ? `<a class="btn btn-instapay btn-block" id="udInstaPayAllBtn" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(st.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
               <button type="button" class="btn btn-primary btn-block" id="udPickMeBtn">${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
             `}
           </div>
@@ -3052,6 +3291,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       `;
 
       $("#closeUnitDetail", back).onclick = closeOverlay;
+      if ($("#udInstaPayAllBtn", back)) {
+        $("#udInstaPayAllBtn", back).onclick = () => copyAmountForInstaPay(st.netToPay);
+      }
+      $$("[data-ud-instapay]", back).forEach((a) => {
+        a.onclick = () => copyAmountForInstaPay(Number(a.getAttribute("data-ud-instapay") || 0));
+      });
       if ($("#udEditBtn", back)) {
         $("#udEditBtn", back).onclick = () => { closeOverlay(); openUnitEditorSheet(u); };
       }
@@ -3156,9 +3401,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     if (!bill) return;
     const shareEntries = Object.entries(bill.shares || {});
     const firstAmt = shareEntries.length ? shareEntries[0][1].amount : bill.totalAmount;
+    const ipUrl = instapayUrl();
+    const ipLineEn = ipUrl ? `\n⚡ Pay via InstaPay: ${ipUrl}` : "";
+    const ipLineAr = ipUrl ? `\n⚡ الدفع المباشر عبر إنستاباي: ${ipUrl}` : "";
     const groupMsg = lang === "ar"
-      ? `*${buildingName()}* 🏢\nفاتورة جديدة: *${bill.title}* (${catLabel(bill.category)})\nالإجمالي: *${fmtMoney(bill.totalAmount)}* • حصة الشقة: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `آخر موعد للسداد: ${bill.dueDate}\n` : ""}${payInfo()}\nرابط التطبيق: ${location.origin}`
-      : `*${buildingName()}* 🏢\nNew Bill: *${bill.title}* (${catLabel(bill.category)})\nTotal: *${fmtMoney(bill.totalAmount)}* • Share: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `Due Date: ${bill.dueDate}\n` : ""}${payInfo()}\nApp: ${location.origin}`;
+      ? `*${buildingName()}* 🏢\nفاتورة جديدة: *${bill.title}* (${catLabel(bill.category)})\nالإجمالي: *${fmtMoney(bill.totalAmount)}* • حصة الشقة: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `آخر موعد للسداد: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`
+      : `*${buildingName()}* 🏢\nNew Bill: *${bill.title}* (${catLabel(bill.category)})\nTotal: *${fmtMoney(bill.totalAmount)}* • Share: *${fmtMoney(firstAmt)}*\n${bill.dueDate ? `Due Date: ${bill.dueDate}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
 
     const rowsHtml = shareEntries.map(([uid, sh]) => {
       const u = unitById(uid);
@@ -3166,8 +3414,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const rem = shareRemaining(sh);
       const st = unitUnpaidStats(uid);
       const msg = lang === "ar"
-        ? `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nفاتورة جديدة في *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (المتبقي بعد المقدم: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• آخر موعد: ${bill.dueDate}\n` : ""}• إجمالي غير المدفوع على الشقة: *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• رصيد مقدم متاح: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}\nرابط التطبيق: ${location.origin}`
-        : `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nNew bill in *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (Remaining after deposit: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• Due: ${bill.dueDate}\n` : ""}• Total unpaid (all bills): *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• Advance deposit: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}\nApp: ${location.origin}`;
+        ? `السلام عليكم ${u.name ? u.name + " " : ""}(${aptLabel(u)})،\nفاتورة جديدة في *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (المتبقي بعد المقدم: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• آخر موعد: ${bill.dueDate}\n` : ""}• إجمالي غير المدفوع على الشقة: *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• رصيد مقدم متاح: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineAr}\nرابط التطبيق: ${location.origin}`
+        : `Hello ${u.name ? u.name + " " : ""}(${aptLabel(u)}),\nNew bill in *${buildingName()}*:\n• *${bill.title}*: ${fmtMoney(sh.amount)}${rem < sh.amount ? ` (Remaining after deposit: ${fmtMoney(rem)})` : ""}\n${bill.dueDate ? `• Due: ${bill.dueDate}\n` : ""}• Total unpaid (all bills): *${fmtMoney(st.billsDue)}*\n${st.depositBalance > 0 ? `• Advance deposit: ${fmtMoney(st.depositBalance)}\n` : ""}${payInfo()}${ipLineEn}\nApp: ${location.origin}`;
       const href = buildWhatsAppUrl(u.phone, msg);
       return `
         <div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;background:var(--surface-2);border-radius:12px">
@@ -3326,11 +3574,105 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     openOverlay(back);
   }
 
+  function openNeighborWelcomeSheet() {
+    let pickedUnit = unitById(myUnitId) || null;
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+
+    function renderStep() {
+      const units = state.units.filter((u) => u.active);
+      if (!pickedUnit) {
+        back.innerHTML = `
+          <div class="sheet" role="dialog">
+            <div class="grab"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <h3>🏠 ${esc(t("welcomeSetupTitle"))}</h3>
+              <button type="button" class="lang-pill" id="welLangBtn">${lang === "ar" ? "EN" : "عربي"}</button>
+            </div>
+            <p class="lead" style="margin-top:6px;font-weight:650;color:var(--primary)">${esc(t("welcomeStep1"))}</p>
+            <div class="stack-sm" style="margin-top:12px">
+              ${units.map((u) => `
+                <button type="button" class="list-row" data-wel-pick="${esc(u.id)}" style="grid-template-columns:46px minmax(0,1fr) auto">
+                  ${unitAvatarHtml(u, "apt-avatar-sm")}
+                  <div>
+                    <b>${esc(aptLabel(u))}${u.name ? ` — ${esc(u.name)}` : ""}</b>
+                    ${u.floor ? `<span class="meta">${esc(t("floorPrefix"))} ${esc(u.floor)}</span>` : ""}
+                  </div>
+                  <span class="badge badge-cyan">${esc(t("thisIsMe"))}</span>
+                </button>
+              `).join("")}
+            </div>
+            <div style="margin-top:14px;text-align:center">
+              <button type="button" class="link-btn" id="welOwnerBtn">👑 ${esc(t("ownerLoginLink"))}</button>
+            </div>
+          </div>
+        `;
+        $("#welLangBtn", back).onclick = () => {
+          toggleLang();
+          renderStep();
+        };
+        $$("[data-wel-pick]", back).forEach((btn) => {
+          btn.onclick = () => {
+            const uid = btn.getAttribute("data-wel-pick");
+            pickedUnit = unitById(uid);
+            if (!pickedUnit) return;
+            myUnitId = pickedUnit.id;
+            store.set("unitId", myUnitId);
+            renderChrome();
+            route();
+            syncExistingPushUnit();
+            renderStep();
+          };
+        });
+        $("#welOwnerBtn", back).onclick = () => {
+          closeOverlay();
+          openOwnerUnlockSheet();
+        };
+      } else {
+        const needsIosInstall = isIosDevice() && !isStandalonePwa();
+        back.innerHTML = `
+          <div class="sheet" role="dialog">
+            <div class="grab"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <span class="badge badge-emerald">✓ ${esc(unitDisplay(pickedUnit))}</span>
+              <button type="button" class="link-btn" id="welChangeAptBtn">${esc(t("changeAptBtn"))}</button>
+            </div>
+            ${needsIosInstall ? `
+              <h3 style="margin-top:10px">📱 ${esc(t("welcomeIosStepTitle"))}</h3>
+              <div class="alert-box alert-info" style="margin-top:12px;white-space:pre-line;font-weight:600">${esc(t("welcomeIosStepBody"))}</div>
+              <button type="button" class="btn btn-primary btn-block" id="welSkipBtn" style="margin-top:14px">${esc(t("welcomeSkipBtn"))}</button>
+            ` : `
+              <h3 style="margin-top:10px">🔔 ${esc(t("welcomeStep2Push"))}</h3>
+              <p class="lead" style="margin-top:6px">${esc(t("welcomeStep2Desc"))}</p>
+              <button type="button" class="btn btn-primary btn-block" id="welEnablePushBtn" style="margin-top:14px">🔔 ${esc(t("welcomeEnableBtn"))}</button>
+              <button type="button" class="btn btn-block" id="welSkipBtn" style="margin-top:8px">${esc(t("welcomeSkipBtn"))}</button>
+            `}
+          </div>
+        `;
+        $("#welChangeAptBtn", back).onclick = () => {
+          pickedUnit = null;
+          renderStep();
+        };
+        if ($("#welEnablePushBtn", back)) {
+          $("#welEnablePushBtn", back).onclick = async () => {
+            const ok = await enablePushForCurrentDevice("neighbor");
+            if (ok) closeOverlay();
+          };
+        }
+        $("#welSkipBtn", back).onclick = closeOverlay;
+      }
+    }
+
+    bindSheetBackdrop(back, false);
+    renderStep();
+    openOverlay(back);
+  }
+
   function openInviteSheet() {
     const link = location.origin + location.pathname;
     const msg = lang === "ar"
-      ? `أهلاً جيران ${buildingName()} 👋\nهذا تطبيق فواتير العمارة لمتابعة فواتير الكهرباء والمياه والصيانة واستلام التنبيهات:\n${link}\n\n• للآيفون: افتح الرابط في Safari واضغط مشاركة ← إضافة للشاشة الرئيسية ثم اسمح بالإشعارات.\n• للأندرويد: افتح في Chrome واضغط تثبيت التطبيق ثم اسمح بالإشعارات.`
-      : `Hello ${buildingName()} neighbors 👋\nHere is our building bills app for electricity, water & maintenance alerts:\n${link}\n\n• iPhone: Open in Safari → Share → Add to Home Screen → Allow Notifications.\n• Android: Open in Chrome → Install App → Allow Notifications.`;
+      ? `أهلاً جيران ${buildingName()} 👋\nهذا تطبيق *71 HOME* لمتابعة فواتير الكهرباء والمياه والصيانة واستلام إشعارات الفواتير فوراً على الهاتف:\n${link}\n\n📱 *لتفعيل الإشعارات والشارة الحمراء على الأيقونة (مرة واحدة فقط):*\n• *للآيفون:* افتح الرابط في Safari ← اضغط مشاركة (↑) ← *إضافة إلى الشاشة الرئيسية* ← افتح أيقونة *71 HOME* واختر شقتك واضغط *تفعيل الإشعارات*.\n• *للأندرويد:* افتح الرابط في Chrome ← اختر شقتك ← اضغط *تثبيت التطبيق* و*تفعيل الإشعارات*.`
+      : `Hello ${buildingName()} neighbors 👋\nHere is our *71 HOME* app for building bills & instant phone notifications:\n${link}\n\n📱 *One-time setup for Lock-Screen Alerts & Red Icon Badge:*\n• *iPhone:* Open in Safari → tap Share (↑) → *Add to Home Screen* → open the *71 HOME* icon, pick your apartment & tap *Enable Bill Notifications*.\n• *Android:* Open in Chrome → pick your apartment → tap *Install* & *Enable Bill Notifications*.`;
     const back = document.createElement("div");
     back.className = "sheet-back";
     back.innerHTML = `
@@ -3478,7 +3820,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 
     $("#backBtn").hidden = tab !== "bill";
     $("#viewTitle").textContent = tab === "home" ? t("appName") : t("tab" + navTab.charAt(0).toUpperCase() + navTab.slice(1));
-    $("#viewSub").textContent = buildingName();
+    $("#viewSub").textContent = tab === "home" ? t("designedBy") : buildingName();
 
     if (tab === "home") renderHome();
     else if (tab === "bills") renderBills();
