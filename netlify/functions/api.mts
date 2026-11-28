@@ -67,6 +67,15 @@ function countUnpaidBillsForUnit(bills: BillRecord[], unitId: string): number {
   return count;
 }
 
+function sanitizeBillForUnit(b: BillRecord, unitId: string): BillRecord {
+  const myShare = unitId && b.shares ? b.shares[unitId] : undefined;
+  return {
+    ...b,
+    totalAmount: myShare ? myShare.amount : 0,
+    shares: myShare ? { [unitId]: myShare } : {},
+  };
+}
+
 export default async (req: Request, _context: Context): Promise<Response> => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
@@ -234,6 +243,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
 
   // GET /api/state
   if (method === "GET" && path === "/api/state") {
+    const reqUnitId = String(url.searchParams.get("unitId") || "").trim();
     const [cfg, units, bills, alerts, subs, vapid] = await Promise.all([
       getConfig(groupId),
       getUnits(groupId),
@@ -254,17 +264,50 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       }
     }
 
-    const safeUnits = units.map((u) => ({
-      id: u.id,
-      aptNumber: u.aptNumber,
-      floor: u.floor,
-      name: u.name,
-      phone: isOwner ? u.phone : "",
-      photo: u.photo || "",
-      active: u.active,
-      depositBalance: u.depositBalance,
-      depositNote: u.depositNote,
-    }));
+    const safeUnits = units.map((u) => {
+      const canSeeDeposit = isOwner || Boolean(reqUnitId && u.id === reqUnitId);
+      return {
+        id: u.id,
+        aptNumber: u.aptNumber,
+        floor: u.floor,
+        name: u.name,
+        phone: isOwner ? u.phone : "",
+        photo: u.photo || "",
+        active: u.active,
+        depositBalance: canSeeDeposit ? u.depositBalance : 0,
+        depositNote: canSeeDeposit ? u.depositNote : "",
+      };
+    });
+
+    const safeBills = isOwner
+      ? bills
+      : reqUnitId
+      ? bills
+          .filter((b) => b.shares && b.shares[reqUnitId] && b.shares[reqUnitId].amount > 0)
+          .map((b) => sanitizeBillForUnit(b, reqUnitId))
+      : [];
+
+    const safeAlerts = isOwner
+      ? alerts
+      : reqUnitId
+      ? alerts
+          .filter(
+            (a) =>
+              a.targetType === "all" ||
+              (Array.isArray(a.targetUnitIds) && a.targetUnitIds.includes(reqUnitId))
+          )
+          .map((a) => ({
+            ...a,
+            targetUnitIds: [],
+            pushStats: undefined,
+          }))
+      : [];
+
+    const safePushUnitCounts = isOwner
+      ? pushUnitCounts
+      : reqUnitId
+      ? { [reqUnitId]: pushUnitCounts[reqUnitId] || 0 }
+      : {};
 
     return jsonRes({
       ok: true,
@@ -273,11 +316,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       isOwner,
       config: sanitizeConfig(cfg, groupId),
       units: safeUnits,
-      bills,
-      alerts,
+      bills: safeBills,
+      alerts: safeAlerts,
       vapidPublicKey: vapid.publicKey,
-      pushUnitCounts,
-      ownerPushCount,
+      pushUnitCounts: safePushUnitCounts,
+      ownerPushCount: isOwner ? ownerPushCount : 0,
     });
   }
 
@@ -429,7 +472,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       badgeCount: 1,
     });
 
-    return jsonRes({ ok: true, bill, pushStats });
+    return jsonRes({
+      ok: true,
+      bill: isOwner ? bill : sanitizeBillForUnit(bill, unitId),
+      pushStats,
+    });
   }
 
   // All routes below require Owner authentication
