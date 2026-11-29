@@ -270,7 +270,7 @@ main#views {
 .btn-green { background: var(--green-soft); color: var(--green); border-color: transparent; }
 .btn-amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
 .btn-danger { color: var(--red); border-color: rgba(251, 113, 133, 0.35); }
-.btn-instapay { background: linear-gradient(135deg, #6d28d9 0%, #9333ea 52%, #ea580c 100%); color: #ffffff !important; border: 0 !important; box-shadow: 0 4px 14px rgba(147, 51, 234, 0.32); }
+.btn-instapay { background: linear-gradient(135deg, #6d28d9 0%, #9333ea 52%, #ea580c 100%) !important; color: #ffffff !important; border: 0 !important; box-shadow: 0 4px 14px rgba(147, 51, 234, 0.32); }
 .btn-sm { min-height: 38px; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }
 .btn-block { width: 100%; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -1920,7 +1920,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="btn-row">
             ${curUnit && stats.netToPay > 0 && instapayUrl() ? `<a class="btn btn-instapay" id="homeInstaPayBtn" target="_blank" rel="noopener" href="${esc(instapayUrl())}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(stats.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
             <a class="btn" href="#bills">${esc(t("viewMyBills"))}</a>
-            <button type="button" class="btn ghost" id="homePushBtn">${sub ? `🔔 ${esc(t("pushActive"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
           </div>
         </div>
       `;
@@ -2104,7 +2103,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const dueNet = unitUnpaidStats(curUnit.id).netToPay;
       $("#homeInstaPayBtn").onclick = () => copyAmountForInstaPay(dueNet);
     }
-    if ($("#homePushBtn")) $("#homePushBtn").onclick = () => sub ? sendTestPush() : enablePushForCurrentDevice();
     if ($("#bannerPushBtn")) $("#bannerPushBtn").onclick = () => enablePushForCurrentDevice();
     if ($("#pwaInstallBtn")) $("#pwaInstallBtn").onclick = async () => {
       if (!installPromptEvent) return;
@@ -2267,10 +2265,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
               ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650;margin-top:2px">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
             </div>
             ${statusBadge(mySh.status)}
-          </div>
-          <div class="alert-box alert-info">
-            <strong>${esc(t("paymentInstructions"))}</strong>
-            <div>${esc(payInfo())}</div>
           </div>
           ${mySh.status === "unpaid" || mySh.status === "partial" ? `
             ${ipUrl ? `
@@ -2828,7 +2822,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
                   <span class="badge badge-cyan">${esc(t("myAptBadge"))}</span>
-                  <span class="badge ${pushCnt > 0 ? "badge-emerald" : ""}">${pushCnt > 0 ? `🔔 ${pushCnt} ${esc(t("pushActiveTag"))}` : esc(t("pushOffTag"))}</span>
                 </div>
               </div>
               <div class="kpis">
