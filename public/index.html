@@ -2258,6 +2258,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const sum = billSummary(bill);
     const curUnit = unitById(myUnitId);
     const mySh = curUnit && bill.shares ? bill.shares[curUnit.id] : null;
+    const myPaid = mySh ? sharePaid(mySh) : 0;
+    const myRem = mySh ? shareRemaining(mySh) : 0;
+    const dueAmt = mySh ? round2(myRem > 0 ? myRem : mySh.amount) : 0;
 
     if (!owner && (!curUnit || !mySh || mySh.amount <= 0)) {
       el.innerHTML = `<div class="card empty"><b>${esc(curUnit ? t("noBillsFound") : t("selectMyAptDesc"))}</b><a class="btn btn-primary" href="#bills" style="margin-top:12px">${esc(t("tabBills"))}</a></div>`;
@@ -2267,23 +2270,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     let pendingProofDataUrl = "";
     let neighborCardHtml = "";
     if (curUnit && mySh) {
-      const myPaid = sharePaid(mySh);
-      const myRem = shareRemaining(mySh);
       const myDep = round2(curUnit.depositBalance || 0);
-      const dueAmt = round2(myRem > 0 ? myRem : mySh.amount);
       const ipUrl = billInstapayUrl(bill);
       const myExistingProof = proofImageUrl(bill, curUnit.id, mySh);
       neighborCardHtml = `
         <div class="card stack-sm">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <div>
-              <span class="muted" style="font-size:13px">${esc(unitDisplay(curUnit))} • ${esc(myPaid > 0 && myRem > 0 ? t("remainingLbl") : t("billYourShare"))}</span>
-              <h2 style="font-size:26px;font-family:var(--font-mono);margin-top:2px">${esc(fmtMoney(dueAmt))}</h2>
-              ${myPaid > 0 && myRem > 0 ? `<div class="muted" style="font-size:12.5px">${esc(t("billYourShare"))}: ${esc(fmtMoney(mySh.amount))} • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(myPaid))}</div>` : ""}
-              ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650;margin-top:2px">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
+          ${owner ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div>
+                <span class="muted" style="font-size:13px">${esc(unitDisplay(curUnit))} • ${esc(myPaid > 0 && myRem > 0 ? t("remainingLbl") : t("billYourShare"))}</span>
+                <h2 style="font-size:26px;font-family:var(--font-mono);margin-top:2px">${esc(fmtMoney(dueAmt))}</h2>
+                ${myPaid > 0 && myRem > 0 ? `<div class="muted" style="font-size:12.5px">${esc(t("billYourShare"))}: ${esc(fmtMoney(mySh.amount))} • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(myPaid))}</div>` : ""}
+                ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650;margin-top:2px">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
+              </div>
+              ${statusBadge(mySh.status)}
             </div>
-            ${statusBadge(mySh.status)}
-          </div>
+          ` : `
+            ${(myPaid > 0 && myRem > 0) || myDep > 0 ? `
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                ${myPaid > 0 && myRem > 0 ? `<div class="muted" style="font-size:12.5px">${esc(t("billYourShare"))}: ${esc(fmtMoney(mySh.amount))} • ${esc(t("partialPaidLbl"))}: ${esc(fmtMoney(myPaid))}</div>` : ""}
+                ${myDep > 0 ? `<div style="font-size:12.5px;color:var(--green);font-weight:650">${esc(t("depositBalanceLbl"))}: +${esc(fmtMoney(myDep))}</div>` : ""}
+              </div>
+            ` : ""}
+          `}
           ${mySh.status === "unpaid" || mySh.status === "partial" ? `
             ${ipUrl ? `
               <div class="stack-sm" style="padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border)">
@@ -2381,6 +2390,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
                 <h2 style="margin-top:6px">${esc(bill.title)}</h2>
               </div>
             </div>
+            ${!owner && mySh ? statusBadge(mySh.status) : ""}
           </div>
           ${bill.notes ? `<p class="lead">${esc(bill.notes)}</p>` : ""}
           ${owner ? `
@@ -2401,7 +2411,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             </div>
           ` : `
             <div class="kpis" style="grid-template-columns:repeat(2,1fr)">
-              <div><span>${esc(t("billYourShare"))}</span><b>${esc(fmtMoney(mySh.amount))}</b></div>
+              <div><span>${esc(myPaid > 0 && myRem > 0 ? t("remainingLbl") : t("billYourShare"))}</span><b>${esc(fmtMoney(dueAmt))}</b></div>
               <div><span>${esc(t("billDueDate"))}</span><b>${esc(bill.dueDate || "-")}</b></div>
             </div>
           `}
