@@ -66,6 +66,8 @@ export interface PushStats {
   sent: number;
   failed: number;
   removed: number;
+  targetedUnits?: number;
+  targetedUnitLabels?: string[];
 }
 
 export interface AlertRecord {

@@ -2651,6 +2651,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     }
   }
 
+  function formatPushToast(pushStats) {
+    const labels = Array.isArray(pushStats?.targetedUnitLabels) ? pushStats.targetedUnitLabels : [];
+    if (labels.length > 0) {
+      return `${t("pushSentToast")} ${labels.join(", ")} (${labels.length} ${t("aptsWord")})`;
+    }
+    const sent = pushStats?.sent ?? 0;
+    const targeted = pushStats?.targeted ?? 0;
+    return `${t("pushSentToast")} ${sent}/${targeted} ${t("devicesWord")}`;
+  }
+
   async function dispatchOwnerAlert(payload) {
     if (state.cloud) {
       try {
@@ -2660,9 +2670,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         });
         if (res.alerts) state.alerts = res.alerts;
         saveLocalDemoState();
-        const sent = res.pushStats?.sent ?? 0;
-        const targeted = res.pushStats?.targeted ?? 0;
-        toast(`${t("pushSentToast")} ${sent}/${targeted} ${t("devicesWord")}`);
+        toast(formatPushToast(res.pushStats));
         return res;
       } catch (e) {
         toast(e.message || "Failed to send alert");
@@ -2750,7 +2758,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="top">
             <div>
               <b>${a.type === "urgent" ? "🚨 " : a.type === "bill_due" ? "🧾 " : "🔔 "}${esc(a.title)}</b>
-              <div class="muted" style="font-size:12px;margin-top:2px">${esc(fmtDate(a.createdAt))} • <span class="badge">${esc(targetBadge)}</span>${owner && a.pushStats ? ` • <span class="badge badge-cyan">${a.pushStats.sent}/${a.pushStats.targeted} ${esc(t("devicesWord"))}</span>` : ""}</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">${esc(fmtDate(a.createdAt))} • <span class="badge">${esc(targetBadge)}</span>${owner && a.pushStats ? ` • <span class="badge badge-cyan">${esc(Array.isArray(a.pushStats.targetedUnitLabels) && a.pushStats.targetedUnitLabels.length ? a.pushStats.targetedUnitLabels.join(", ") : `${a.pushStats.sent}/${a.pushStats.targeted} ${t("devicesWord")}`)}</span>` : ""}</div>
             </div>
             ${owner ? `<button type="button" class="btn btn-sm btn-danger" data-del-alert="${esc(a.id)}">✕</button>` : ""}
           </div>
@@ -3521,7 +3529,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           if (res.units) state.units = res.units;
           closeOverlay();
           await refreshState(true);
-          toast(sendPushNow ? `${t("pushSentToast")} ${res.pushStats?.sent || 0} ${t("devicesWord")}` : t("savedToast"));
+          toast(sendPushNow ? formatPushToast(res.pushStats) : t("savedToast"));
           if (sendWaNow && res.bill) openBillWhatsAppBlastSheet(res.bill, res.pushStats);
         } catch (e) { toast(e.message || "Error saving bill"); }
       } else {
@@ -3947,7 +3955,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <h3>💬 ${esc(t("waBlastTitle"))}</h3>
           <button type="button" class="link-btn" id="closeWaBlast">${esc(t("done"))}</button>
         </div>
-        ${pushStats ? `<div class="alert-box alert-qc" style="margin-top:10px">🔔 ${esc(t("pushSentToast"))} ${pushStats.sent}/${pushStats.targeted} ${esc(t("devicesWord"))}${typeof pushStats.targetedUnits === "number" ? ` (${pushStats.targetedUnits} ${esc(t("aptsWord"))})` : ""}</div>` : ""}
+        ${pushStats ? `<div class="alert-box alert-qc" style="margin-top:10px">🔔 ${esc(formatPushToast(pushStats))}</div>` : ""}
         ${shareEntries.length > 1 ? `<a class="btn btn-primary btn-block" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", groupMsg))}">📢 ${esc(t("waSendGroupBtn"))}</a>` : ""}
         <div class="section-title" style="margin-top:14px"><h2>${esc(t("waSendEachTitle"))}</h2></div>
         <div class="stack-sm">${rowsHtml}</div>

@@ -771,7 +771,14 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       bills.unshift(newBill);
       await saveBills(bills, groupId);
 
-      let pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0, targetedUnits: 0 };
+      let pushStats: {
+        targeted: number;
+        sent: number;
+        failed: number;
+        removed: number;
+        targetedUnits: number;
+        targetedUnitLabels: string[];
+      } = { targeted: 0, sent: 0, failed: 0, removed: 0, targetedUnits: 0, targetedUnitLabels: [] };
       if (body.sendPushNow) {
         const [cfg, subs, alerts] = await Promise.all([
           getConfig(groupId),
@@ -779,9 +786,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
           getAlerts(groupId),
         ]);
         const targetUnitIds = Object.entries(newBill.shares)
-          .filter(([, sh]) => sh.status !== "paid" && sh.amount > sh.paidAmount)
+          .filter(([, sh]) => sh.status !== "paid" && sh.status !== "pending_confirm" && sh.amount > sh.paidAmount)
           .map(([uid]) => uid);
         pushStats.targetedUnits = targetUnitIds.length;
+        const unitLabel = (uid: string) => {
+          const u = units.find((x) => x.id === uid);
+          return u ? `Apt ${u.aptNumber}` : uid;
+        };
 
         const sampleShare = targetUnitIds.length ? newBill.shares[targetUnitIds[0]]?.amount : newBill.totalAmount;
         const alertTitle = `${cfg.buildingNameEn} • ${newBill.title}`;
@@ -798,7 +809,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
               seenEndpoints.add(s.endpoint);
               return true;
             });
-            if (!unitSubs.length) return { targeted: 0, sent: 0, failed: 0, removed: 0 };
+            if (!unitSubs.length) return { uid, targeted: 0, sent: 0, failed: 0, removed: 0 };
             const sh = newBill.shares[uid];
             const rem = round2(Math.max(0, Number(sh?.amount || 0) - Number(sh?.paidAmount || 0)));
             const unit = units.find((u) => u.id === uid);
@@ -807,22 +818,27 @@ export default async (req: Request, _context: Context): Promise<Response> => {
               ? `${aptTxt}${rem} ${cfg.currencyEn} due (${newBill.dueDate}). Tap to view & pay.`
               : `${aptTxt}${rem} ${cfg.currencyEn} due. Tap to view & pay.`;
             const badgeCount = Math.max(1, countUnpaidBillsForUnit(bills, uid));
-            return sendPushToSubscriptions(unitSubs, {
+            const res = await sendPushToSubscriptions(unitSubs, {
               title: alertTitle,
               body: unitBody,
               url: `${groupUrlPrefix}#bill/${newBill.id}`,
               tag: `bill-${newBill.id}`,
               badgeCount,
             });
+            return { uid, ...res };
           })
         );
 
+        const notifiedUnitLabels: string[] = [];
         for (const st of perUnitResults) {
           pushStats.targeted += st.targeted;
           pushStats.sent += st.sent;
           pushStats.failed += st.failed;
           pushStats.removed += st.removed;
+          if (st.sent > 0) notifiedUnitLabels.push(unitLabel(st.uid));
         }
+        pushStats.targetedUnitLabels = notifiedUnitLabels;
+        pushStats.targetedUnits = notifiedUnitLabels.length;
 
         const alertRecord: AlertRecord = {
           id: `a-${randomUUID().slice(0, 8)}`,
@@ -1081,7 +1097,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const unpaidSet = new Set<string>();
       for (const b of bills) {
         for (const [uid, sh] of Object.entries(b.shares)) {
-          if (sh.status !== "paid" && sh.amount > (sh.paidAmount || 0)) unpaidSet.add(uid);
+          if (sh.status !== "paid" && sh.status !== "pending_confirm" && sh.amount > (sh.paidAmount || 0)) unpaidSet.add(uid);
         }
       }
       targetUnitIds = Array.from(unpaidSet);
@@ -1089,14 +1105,20 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const bill = bills.find((b) => b.id === body.billId);
       if (bill) {
         targetUnitIds = Object.entries(bill.shares)
-          .filter(([, sh]) => sh.status !== "paid" && sh.amount > (sh.paidAmount || 0))
+          .filter(([, sh]) => sh.status !== "paid" && sh.status !== "pending_confirm" && sh.amount > (sh.paidAmount || 0))
           .map(([uid]) => uid);
       }
     }
 
+    const seenAlertEndpoints = new Set<string>();
     const matchingSubs = subs.filter((s) => {
-      if (targetType === "all") return Boolean(s.unitId && s.unitId !== "__owner__") || s.role === "neighbor";
-      return Boolean(s.unitId && targetUnitIds.includes(s.unitId));
+      const ok = targetType === "all"
+        ? Boolean(s.unitId && s.unitId !== "__owner__") || s.role === "neighbor"
+        : Boolean(s.unitId && targetUnitIds.includes(s.unitId));
+      if (!ok) return false;
+      if (seenAlertEndpoints.has(s.endpoint)) return false;
+      seenAlertEndpoints.add(s.endpoint);
+      return true;
     });
 
     const subsByUnit = new Map<string, typeof matchingSubs>();
@@ -1107,25 +1129,40 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       subsByUnit.set(k, arr);
     }
 
-    const pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0 };
+    const pushStats: {
+      targeted: number;
+      sent: number;
+      failed: number;
+      removed: number;
+      targetedUnits: number;
+      targetedUnitLabels: string[];
+    } = { targeted: 0, sent: 0, failed: 0, removed: 0, targetedUnits: 0, targetedUnitLabels: [] };
     const alertTag = `alert-${Date.now()}`;
     const groupResults = await Promise.all(
-      Array.from(subsByUnit.entries()).map(([uid, groupSubs]) =>
-        sendPushToSubscriptions(groupSubs, {
+      Array.from(subsByUnit.entries()).map(async ([uid, groupSubs]) => {
+        const res = await sendPushToSubscriptions(groupSubs, {
           title,
           body: alertBody,
           url: body?.billId ? `${groupUrlPrefix}#bill/${body.billId}` : `${groupUrlPrefix}#alerts`,
           tag: alertTag,
           badgeCount: Math.max(1, countUnpaidBillsForUnit(bills, uid)),
-        })
-      )
+        });
+        return { uid, ...res };
+      })
     );
+    const notifiedLabels: string[] = [];
     for (const st of groupResults) {
       pushStats.targeted += st.targeted;
       pushStats.sent += st.sent;
       pushStats.failed += st.failed;
       pushStats.removed += st.removed;
+      if (st.sent > 0) {
+        const u = units.find((x) => x.id === st.uid);
+        notifiedLabels.push(u ? `Apt ${u.aptNumber}` : st.uid);
+      }
     }
+    pushStats.targetedUnits = notifiedLabels.length;
+    pushStats.targetedUnitLabels = notifiedLabels;
 
     const newAlert: AlertRecord = {
       id: `a-${randomUUID().slice(0, 8)}`,

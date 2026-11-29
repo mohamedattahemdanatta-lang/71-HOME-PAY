@@ -1,5 +1,5 @@
 /* 71 HOME — Offline-First iOS/Android PWA Service Worker with Web Push */
-const CACHE_NAME = "71home-pwa-v3-16";
+const CACHE_NAME = "71home-pwa-v3-17";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
