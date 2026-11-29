@@ -774,7 +774,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       paymentInstructions: "How to Pay",
       iPaidBtn: "I Paid — Notify Owner",
       alreadyReported: "Reported paid — waiting for owner confirmation",
-      paidThanks: "Marked as Paid — Thank you!",
+      paidThanks: "Payment Confirmed (Paid) — Thank you!",
       refPromptPlaceholder: "Transfer ref / InstaPay / Cash note (optional)",
       apartmentShares: "Apartment Breakdown",
       markPaid: "Mark Paid",
@@ -886,7 +886,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       instapayViaWord: "via InstaPay",
       instapayCopyAmtBtn: "Copy Amount",
       instapayCopiedToast: "Amount copied! Paste it in InstaPay, then return here & tap I Paid.",
-      instapayBoxTitle: "Pay Directly via InstaPay",
+      instapayBoxTitle: "Step 1: Pay Directly via InstaPay",
       instapayBoxDesc: "Tap below to open InstaPay directly — your exact amount is copied so you can paste & send.",
       instapayUrlLbl: "InstaPay Direct Payment Link",
       appIconTitle: "App Icon",
@@ -1017,7 +1017,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       paymentInstructions: "طريقة السداد",
       iPaidBtn: "تم الدفع — إشعار المالك",
       alreadyReported: "تم الإبلاغ عن الدفع — بانتظار تأكيد المالك",
-      paidThanks: "تم التأكيد — شكراً لك!",
+      paidThanks: "تم تأكيد السداد (مدفوع) — شكراً لك!",
       refPromptPlaceholder: "رقم التحويل / إنستاباي / ملاحظة (اختياري)",
       apartmentShares: "توزيع الفاتورة على الشقق",
       markPaid: "تأكيد الدفع",
@@ -1129,7 +1129,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       instapayViaWord: "عبر إنستاباي",
       instapayCopyAmtBtn: "نسخ المبلغ",
       instapayCopiedToast: "تم نسخ المبلغ! الصقه في إنستاباي ثم ارجع واضغط تم الدفع.",
-      instapayBoxTitle: "الدفع المباشر عبر إنستاباي",
+      instapayBoxTitle: "الخطوة 1: الدفع المباشر عبر إنستاباي",
       instapayBoxDesc: "اضغط بالأسفل للانتقال مباشرة إلى إنستاباي — يتم نسخ المبلغ المطلوب لتلصقه وتدفع فوراً.",
       instapayUrlLbl: "رابط الدفع المباشر عبر إنستاباي",
       appIconTitle: "أيقونة التطبيق",
@@ -1226,6 +1226,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   let billsCat = "all";
   let billsSearch = "";
   let cachedPushSub = null;
+  let pushEnabledOnce = Boolean(store.get("pushEnabled", false));
   let overlays = [];
   let toastTimer = null;
 
@@ -1433,6 +1434,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   function pushSupported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   }
+  function isPushAlreadyEnabled() {
+    return Boolean(
+      cachedPushSub ||
+      pushEnabledOnce ||
+      (typeof Notification !== "undefined" && Notification.permission === "granted")
+    );
+  }
 
   async function getActiveSubscription() {
     if (!pushSupported()) return null;
@@ -1443,10 +1451,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       const regPromise = navigator.serviceWorker.getRegistration("./");
       const reg = await Promise.race([
         regPromise,
-        new Promise((resolve) => setTimeout(() => resolve(null), 350))
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500))
       ]);
       if (!reg || !reg.pushManager) return null;
       cachedPushSub = await reg.pushManager.getSubscription();
+      if (cachedPushSub) {
+        pushEnabledOnce = true;
+        store.set("pushEnabled", true);
+      }
       return cachedPushSub;
     } catch { return null; }
   }
@@ -1507,6 +1519,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Desktop/Web")
         })
       });
+      cachedPushSub = sub;
+      pushEnabledOnce = true;
+      store.set("pushEnabled", true);
       await refreshState(true);
       toast(t("pushActive"));
       return true;
@@ -1545,6 +1560,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         });
       }
       await sub.unsubscribe();
+      cachedPushSub = null;
+      pushEnabledOnce = false;
+      store.set("pushEnabled", false);
       await refreshState(true);
       toast(t("pushOff"));
     } catch (e) {
@@ -1935,7 +1953,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div><b>📱 ${esc(t("installTitleIos"))}</b><span>${esc(t("installBodyIos"))}</span></div>
         </div>
       `;
-    } else if (!sub) {
+    } else if (!isPushAlreadyEnabled()) {
       onboardingHtml = `
         <div class="ios-install-card">
           <div><b>🔔 ${esc(t("installTitleAndroid"))}</b><span>${esc(t("installBodyAndroid"))}</span></div>
@@ -2507,7 +2525,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             const idx = state.bills.findIndex((x) => x.id === bill.id);
             if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
             saveLocalDemoState();
-            toast(t("savedToast"));
+            toast(status === "paid" && res.pushStats?.sent > 0 ? `${t("paid")} • ${t("pushSentToast")} ${res.pushStats.sent} ${t("devicesWord")}` : t("savedToast"));
           } catch (e) { toast(e.message || "Error"); }
         } else {
           bill.shares[uid].paidAmount = status === "paid" ? bill.shares[uid].amount : 0;
@@ -2962,6 +2980,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const el = $("#view-settings");
     const owner = isOwnerMode();
     const sub = cachedPushSub;
+    const pushReady = isPushAlreadyEnabled();
     const curTheme = document.documentElement.getAttribute("data-theme") || "velvet";
 
     let ownerBlock = "";
@@ -3037,10 +3056,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <div class="kpis">
             <div><span>Platform</span><b>${isIosDevice() ? "iOS" : (/Android/i.test(navigator.userAgent) ? "Android" : "Web")}</b></div>
             <div><span>PWA Mode</span><b>${isStandalonePwa() ? "Installed" : "Browser"}</b></div>
-            <div><span>Push</span><b>${sub ? "Active" : "Off"}</b></div>
+            <div><span>Push</span><b>${pushReady ? "Active" : "Off"}</b></div>
           </div>
           <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="diagEnablePush">${sub ? `🔔 ${esc(t("testPushBtn"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
+            <button type="button" class="btn btn-primary" id="diagEnablePush">${pushReady ? `🔔 ${esc(t("testPushBtn"))}` : `🔔 ${esc(t("enablePushBtn"))}`}</button>
             ${sub ? `<button type="button" class="btn btn-danger" id="diagDisablePush">${esc(t("disablePushBtn"))}</button>` : ""}
           </div>
         </div>
@@ -3771,7 +3790,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
               if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
               saveLocalDemoState();
               renderDetailBody();
-              toast(t("savedToast"));
+              toast(res.pushStats?.sent > 0 ? `${t("paid")} • ${t("pushSentToast")} ${res.pushStats.sent} ${t("devicesWord")}` : t("savedToast"));
             } catch (e) { toast(e.message); }
           } else {
             b.shares[u.id].paidAmount = b.shares[u.id].amount;
@@ -4140,7 +4159,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             if (idx !== -1 && res.bill) state.bills[idx] = res.bill;
             closeOverlay();
             saveLocalDemoState();
-            toast(t("savedToast"));
+            toast(res.pushStats?.sent > 0 ? `${t("paid")} • ${t("pushSentToast")} ${res.pushStats.sent} ${t("devicesWord")}` : t("savedToast"));
           } catch (e) { toast(e.message || "Error"); }
         } else {
           bill.shares[uid].paidAmount = bill.shares[uid].amount;

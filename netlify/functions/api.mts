@@ -876,6 +876,42 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const cur = bills[idx];
     const share = cur.shares[unitId];
     if (!share) return errRes("Apartment share not found", 404);
+    const wasPaid = share.status === "paid";
+
+    async function notifyNeighborPaymentConfirmed(paidAmountConfirmed: number, existingUnits?: UnitRecord[]) {
+      const [cfg, unitsList, subs, alerts] = await Promise.all([
+        getConfig(groupId),
+        existingUnits ? Promise.resolve(existingUnits) : getUnits(groupId),
+        listAllSubscriptions(groupId),
+        getAlerts(groupId),
+      ]);
+      const unitSubs = subs.filter((s) => s.unitId === unitId);
+      const u = unitsList.find((x) => x.id === unitId);
+      const uLabel = u ? `Apt ${u.aptNumber}${u.name ? ` (${u.name})` : ""}` : unitId;
+      const remainingUnpaid = countUnpaidBillsForUnit(bills, unitId);
+      const title = `Payment Confirmed ✓ • ${cur.title}`;
+      const bodyText = `${uLabel}: Your payment of ${paidAmountConfirmed} ${cfg.currencyEn} has been confirmed by the Owner. Status: Paid.`;
+      const pushStats = await sendPushToSubscriptions(unitSubs, {
+        title,
+        body: bodyText,
+        url: `${groupUrlPrefix}#bill/${cur.id}`,
+        tag: `paid-confirmed-${cur.id}-${unitId}`,
+        badgeCount: remainingUnpaid,
+      });
+      alerts.unshift({
+        id: `a-${randomUUID().slice(0, 8)}`,
+        type: "announcement",
+        title,
+        body: bodyText,
+        targetType: "units",
+        targetUnitIds: [unitId],
+        billId: cur.id,
+        createdAt: new Date().toISOString(),
+        pushStats,
+      });
+      await saveAlerts(alerts, groupId);
+      return pushStats;
+    }
 
     if (body?.applyDeposit) {
       const units = await getUnits(groupId);
@@ -901,7 +937,10 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       units[uIdx] = unit;
       bills[idx] = normalizeBill(cur);
       await Promise.all([saveUnits(units, groupId), saveBills(bills, groupId)]);
-      return jsonRes({ ok: true, bill: bills[idx], units });
+      const pushStats = !wasPaid && nextStatus === "paid"
+        ? await notifyNeighborPaymentConfirmed(share.amount, units)
+        : undefined;
+      return jsonRes({ ok: true, bill: bills[idx], units, pushStats });
     }
 
     let nextAmount = share.amount;
@@ -937,7 +976,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     bills[idx] = normalizeBill(cur);
     await saveBills(bills, groupId);
 
-    return jsonRes({ ok: true, bill: bills[idx] });
+    const pushStats = !wasPaid && nextStatus === "paid"
+      ? await notifyNeighborPaymentConfirmed(nextAmount)
+      : undefined;
+
+    return jsonRes({ ok: true, bill: bills[idx], pushStats });
   }
 
   // POST /api/owner/alerts
