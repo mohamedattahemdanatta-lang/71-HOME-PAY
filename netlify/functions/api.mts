@@ -6,6 +6,8 @@ import {
   type AlertRecord,
   type BillRecord,
   type BillShare,
+  type BuildingConfig,
+  DEFAULT_SWITCH_CODE,
   createGroup,
   deleteSubscriptionByEndpoint,
   deriveShareStatus,
@@ -74,6 +76,15 @@ function sanitizeBillForUnit(b: BillRecord, unitId: string): BillRecord {
     totalAmount: myShare ? myShare.amount : 0,
     shares: myShare ? { [unitId]: myShare } : {},
   };
+}
+
+function verifySwitchCode(code: string, cfg: BuildingConfig): boolean {
+  const trimmed = code.trim();
+  if (!trimmed) return false;
+  if (cfg.switchCodeSalt && cfg.switchCodeHash) {
+    return verifyPin(trimmed, cfg.switchCodeSalt, cfg.switchCodeHash);
+  }
+  return trimmed === DEFAULT_SWITCH_CODE;
 }
 
 export default async (req: Request, _context: Context): Promise<Response> => {
@@ -314,7 +325,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       cloud: true,
       groupId,
       isOwner,
-      config: sanitizeConfig(cfg, groupId),
+      config: sanitizeConfig(cfg, groupId, isOwner),
       units: safeUnits,
       bills: safeBills,
       alerts: safeAlerts,
@@ -479,6 +490,18 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     });
   }
 
+  // POST /api/neighbor/verify-switch-code
+  if (method === "POST" && path === "/api/neighbor/verify-switch-code") {
+    const body = await readJson<{ code?: string }>(req);
+    const code = String(body?.code ?? "").trim();
+    if (!code) return errRes("Switch code is required", 400);
+    const cfg = await getConfig(groupId);
+    if (!verifySwitchCode(code, cfg)) {
+      return errRes("Invalid Apartment Switch Code — ask the Building Owner", 401);
+    }
+    return jsonRes({ ok: true });
+  }
+
   // All routes below require Owner authentication
   if (!isOwner) {
     return errRes("Owner authentication required", 401);
@@ -496,6 +519,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       instapayUrl?: string;
       appIcon?: string;
       newPin?: string;
+      switchCode?: string;
     }>(req);
     if (!body) return errRes("Invalid JSON body", 400);
 
@@ -528,25 +552,41 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         cfg.appIcon = body.appIcon.slice(0, 180000);
       }
     }
+    const nextSwitchCode = typeof body.switchCode === "string" ? body.switchCode.trim() : "";
     if (typeof body.newPin === "string" && body.newPin.trim()) {
       const nextPin = body.newPin.trim();
       if (nextPin.length < 4 || nextPin.length > 16) {
         return errRes("PIN must be 4 to 16 characters", 400);
+      }
+      if (nextSwitchCode ? nextPin === nextSwitchCode : verifySwitchCode(nextPin, cfg)) {
+        return errRes("Owner PIN must be different from the Apartment Switch Code", 400);
       }
       const hashed = hashPin(nextPin);
       cfg.ownerPinSalt = hashed.salt;
       cfg.ownerPinHash = hashed.hash;
       cfg.mustChangePin = false;
     }
+    if (nextSwitchCode) {
+      if (nextSwitchCode.length < 4 || nextSwitchCode.length > 16) {
+        return errRes("Apartment Switch Code must be 4 to 16 characters", 400);
+      }
+      if (verifyPin(nextSwitchCode, cfg.ownerPinSalt, cfg.ownerPinHash)) {
+        return errRes("Apartment Switch Code must be different from the Owner PIN", 400);
+      }
+      const sw = hashPin(nextSwitchCode);
+      cfg.switchCodeSalt = sw.salt;
+      cfg.switchCodeHash = sw.hash;
+      cfg.switchCodePlain = nextSwitchCode;
+    }
 
     await saveConfig(cfg, groupId);
-    return jsonRes({ ok: true, config: sanitizeConfig(cfg, groupId) });
+    return jsonRes({ ok: true, config: sanitizeConfig(cfg, groupId, true) });
   }
 
   // POST /api/owner/units
   if (method === "POST" && path === "/api/owner/units") {
     const body = await readJson<{
-      action?: "create" | "update" | "delete" | "adjust_deposit";
+      action?: "create" | "update" | "delete" | "adjust_deposit" | "clear_push";
       unit?: Partial<UnitRecord>;
       unitId?: string;
       mode?: "add" | "deduct" | "set";
@@ -634,6 +674,15 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       return jsonRes({ ok: true, units: next });
     }
 
+    if (body.action === "clear_push") {
+      const targetId = String(body.unitId || body.unit?.id || "").trim();
+      if (!targetId) return errRes("unitId is required", 400);
+      const subs = await listAllSubscriptions(groupId);
+      const toDelete = subs.filter((s) => (targetId === "__all__" ? true : s.unitId === targetId));
+      await Promise.all(toDelete.map((s) => deleteSubscriptionByEndpoint(s.endpoint, groupId)));
+      return jsonRes({ ok: true, removed: toDelete.length });
+    }
+
     return errRes("Unsupported unit action", 400);
   }
 
@@ -668,6 +717,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       if (b?.shares && typeof b.shares === "object") {
         for (const [uid, sh] of Object.entries(b.shares)) {
           const amt = round2(Math.max(0, Number(sh?.amount || 0)));
+          if (amt <= 0) continue;
           let paidAmount =
             typeof sh?.paidAmount === "number"
               ? round2(Math.min(amt, Math.max(0, sh.paidAmount)))
@@ -721,7 +771,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       bills.unshift(newBill);
       await saveBills(bills, groupId);
 
-      let pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0 };
+      let pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0, targetedUnits: 0 };
       if (body.sendPushNow) {
         const [cfg, subs, alerts] = await Promise.all([
           getConfig(groupId),
@@ -731,6 +781,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         const targetUnitIds = Object.entries(newBill.shares)
           .filter(([, sh]) => sh.status !== "paid" && sh.amount > sh.paidAmount)
           .map(([uid]) => uid);
+        pushStats.targetedUnits = targetUnitIds.length;
 
         const sampleShare = targetUnitIds.length ? newBill.shares[targetUnitIds[0]]?.amount : newBill.totalAmount;
         const alertTitle = `${cfg.buildingNameEn} • ${newBill.title}`;
@@ -740,7 +791,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
 
         const perUnitResults = await Promise.all(
           targetUnitIds.map(async (uid) => {
-            const unitSubs = subs.filter((s) => s.unitId === uid);
+            const seenEndpoints = new Set<string>();
+            const unitSubs = subs.filter((s) => {
+              if (s.unitId !== uid) return false;
+              if (seenEndpoints.has(s.endpoint)) return false;
+              seenEndpoints.add(s.endpoint);
+              return true;
+            });
             if (!unitSubs.length) return { targeted: 0, sent: 0, failed: 0, removed: 0 };
             const sh = newBill.shares[uid];
             const rem = round2(Math.max(0, Number(sh?.amount || 0) - Number(sh?.paidAmount || 0)));

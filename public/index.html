@@ -918,6 +918,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       proofReadyHint: "Screenshot attached — tap 'I Paid — Notify Owner' below to send.",
       changeMyAptBtn: "Switch My Apartment",
       privacyHint: "Privacy protected: only your apartment and your bills are visible here.",
+      selectAllBtn: "Select All",
+      clearAllBtn: "Clear All",
+      resetPushDevicesBtn: "Reset Push Devices",
+      confirmResetPushDevices: "Clear saved push devices for this apartment? The real resident's phone will re-link next time they open the app.",
+      aptsWord: "apt(s)",
+      switchCodeLbl: "Apartment Switch Code (Different from Owner PIN)",
+      switchCodeHint: "Required if a neighbor wants to change their apartment after first selection. Neighbors never see this code.",
+      switchCodeModalTitle: "Owner Code Required to Switch Apartment",
+      switchCodeModalDesc: "For neighbor privacy, changing your apartment is locked. Enter the Apartment Switch Code from the Building Owner.",
+      switchCodePlaceholder: "Enter switch code",
+      unlockSwitchBtn: "Verify & Change Apartment",
+      confirmFirstAptPick: "Confirm this is your apartment? After confirming, you will need a code from the Owner to change apartments.",
     },
     ar: {
       appName: "71 HOME",
@@ -1161,6 +1173,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       proofReadyHint: "تم تجهيز الصورة — اضغط (تم الدفع — إشعار المالك) بالأسفل لإرسالها.",
       changeMyAptBtn: "تغيير شقتي",
       privacyHint: "الخصوصية محمية: تظهر لك شقتك وفواتيرك فقط.",
+      selectAllBtn: "تحديد الكل",
+      clearAllBtn: "إلغاء الكل",
+      resetPushDevicesBtn: "إعادة ضبط الأجهزة",
+      confirmResetPushDevices: "مسح أجهزة الإشعارات المسجلة لهذه الشقة؟ سيعاد ربط هاتف الساكن الحقيقي تلقائياً عند فتحه للتطبيق.",
+      aptsWord: "شقة",
+      switchCodeLbl: "كود تغيير الشقة (مختلف عن الرقم السري للمالك)",
+      switchCodeHint: "يُطلب من الساكن إذا أراد تغيير شقته بعد الاختيار الأول. هذا الكود مخفي عن الجيران.",
+      switchCodeModalTitle: "مطلوب كود المالك لتغيير الشقة",
+      switchCodeModalDesc: "لحماية خصوصية الجيران، تم قفل تغيير الشقة. أدخل كود تغيير الشقة من مالك العمارة.",
+      switchCodePlaceholder: "أدخل كود تغيير الشقة",
+      unlockSwitchBtn: "تأكيد وتغيير الشقة",
+      confirmFirstAptPick: "هل تؤكد أن هذه شقتك؟ بعد التأكيد لن تتمكن من تغيير الشقة إلا بكود من مالك العمارة.",
     }
   };
 
@@ -1227,6 +1251,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   let billsSearch = "";
   let cachedPushSub = null;
   let pushEnabledOnce = Boolean(store.get("pushEnabled", false));
+  let startupPushSynced = false;
   let overlays = [];
   let toastTimer = null;
 
@@ -1467,6 +1492,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     const prev = Boolean(cachedPushSub);
     getActiveSubscription().then((sub) => {
       cachedPushSub = sub;
+      if (sub && !startupPushSynced && state.cloud && (myUnitId || isOwnerMode())) {
+        startupPushSynced = true;
+        syncExistingPushUnit(false);
+      }
       if (Boolean(sub) !== prev) {
         const curHash = (location.hash || "#home").replace(/^#/, "").split("/")[0];
         if (curHash === "home") renderHome();
@@ -1531,7 +1560,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     }
   }
 
-  async function syncExistingPushUnit() {
+  async function syncExistingPushUnit(shouldRefresh = true) {
     const sub = await getActiveSubscription();
     if (!sub || !state.cloud) return;
     const role = isOwnerMode() ? "owner" : "neighbor";
@@ -1545,7 +1574,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           deviceLabel: isIosDevice() ? "iPhone PWA" : (/Android/i.test(navigator.userAgent) ? "Android PWA" : "Web")
         })
       });
-      await refreshState(true);
+      if (shouldRefresh) await refreshState(true);
     } catch {}
   }
 
@@ -2696,7 +2725,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             </div>
             <div class="field full">
               <label>${esc(t("alertBodyLbl"))}</label>
-              <textarea id="alBody" placeholder="${lang === "ar" ? "برجاء سداد فاتورة كهرباء السلم والمصعد قبل نهاية الأسبوع." : "Please settle this month's shared electricity & water bill."}></textarea>
+              <textarea id="alBody" placeholder="${lang === "ar" ? "برجاء سداد فاتورة كهرباء السلم والمصعد قبل نهاية الأسبوع." : "Please settle this month's shared electricity & water bill."}"></textarea>
             </div>
           </div>
           <div class="btn-row">
@@ -2875,11 +2904,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         $("#nbInstaPayBtn").onclick = () => copyAmountForInstaPay(unitUnpaidStats(curUnit.id).netToPay);
       }
       if ($("#switchMyAptBtn")) {
-        $("#switchMyAptBtn").onclick = () => openNeighborWelcomeSheet(true);
+        $("#switchMyAptBtn").onclick = () => openSwitchAptCodeSheet();
       }
       $$("[data-pick-unit]", el).forEach((btn) => {
         btn.onclick = async () => {
-          myUnitId = btn.getAttribute("data-pick-unit");
+          const pickedId = btn.getAttribute("data-pick-unit");
+          if (!owner && !myUnitId && !confirm(t("confirmFirstAptPick"))) return;
+          myUnitId = pickedId;
           store.set("unitId", myUnitId);
           if (state.cloud) await refreshState(true);
           else { renderChrome(); renderNeighbors(); }
@@ -3049,6 +3080,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <div class="field full"><label>${esc(t("payInfoArLbl"))}</label><textarea id="cfgPayAr">${esc(state.config.paymentInfoAr)}</textarea></div>
             <div class="field full"><label>${esc(t("instapayUrlLbl"))}</label><input type="text" id="cfgInstapayUrl" value="${esc(instapayUrl())}" placeholder="https://ipn.eg/S/..." /></div>
             <div class="field full"><label>${esc(t("newPinLbl"))}</label><input type="password" inputmode="numeric" id="cfgNewPin" placeholder="••••" /></div>
+            <div class="field full">
+              <label>🔑 ${esc(t("switchCodeLbl"))}</label>
+              <input type="text" inputmode="numeric" id="cfgSwitchCode" value="${esc(state.config.switchCode || "7100")}" placeholder="7100" />
+              <small class="muted">${esc(t("switchCodeHint"))}</small>
+            </div>
           </div>
           <button type="button" class="btn btn-primary btn-block" id="saveCfgBtn">${esc(t("saveSettingsBtn"))}</button>
           <button type="button" class="btn btn-block" id="exportJsonBtn">⬇ ${esc(t("exportBackupBtn"))}</button>
@@ -3209,7 +3245,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           paymentInfoEn: $("#cfgPayEn").value.trim(),
           paymentInfoAr: $("#cfgPayAr").value.trim(),
           instapayUrl: $("#cfgInstapayUrl").value.trim(),
-          newPin: $("#cfgNewPin").value.trim()
+          newPin: $("#cfgNewPin").value.trim(),
+          switchCode: ($("#cfgSwitchCode")?.value || "").trim()
         };
         if (state.cloud) {
           try {
@@ -3333,9 +3370,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <input type="text" id="nbInstapayUrl" value="${esc(existingBill?.instapayUrl || instapayUrl())}" placeholder="https://ipn.eg/S/..." />
           </div>
           <div class="field full">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
               <label style="margin:0">${esc(t("apartmentShares"))}</label>
-              <button type="button" class="link-btn" id="nbRedivideBtn" style="padding:2px 0">⚖️ ${esc(t("redivideEqualBtn"))}</button>
+              <div style="display:flex;gap:10px;align-items:center">
+                <button type="button" class="link-btn" id="nbSelectAllBtn" style="padding:2px 0">${esc(t("selectAllBtn"))}</button>
+                <button type="button" class="link-btn" id="nbClearAllBtn" style="padding:2px 0">${esc(t("clearAllBtn"))}</button>
+                <button type="button" class="link-btn" id="nbRedivideBtn" style="padding:2px 0">⚖️ ${esc(t("redivideEqualBtn"))}</button>
+              </div>
             </div>
             <div id="nbSplitSummary" class="badge badge-cyan" style="margin-bottom:8px;font-size:12px;padding:6px 10px"></div>
             <div class="stack-sm" id="nbUnitsList">
@@ -3400,6 +3441,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     else updateSplitSummary();
     $("#nbTotal", back).oninput = recalcEqual;
     $("#nbSplit", back).onchange = recalcEqual;
+    $("#nbSelectAllBtn", back).onclick = () => {
+      $$(".nb-inc", back).forEach((cb) => { cb.checked = true; });
+      recalcEqual();
+    };
+    $("#nbClearAllBtn", back).onclick = () => {
+      $$(".nb-inc", back).forEach((cb) => { cb.checked = false; });
+      recalcEqual();
+    };
     $("#nbRedivideBtn", back).onclick = () => {
       $("#nbSplit", back).value = "equal";
       recalcEqual();
@@ -3432,6 +3481,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         const uid = cb.getAttribute("data-uid");
         const amtInp = $(`.nb-amt[data-uid="${uid}"]`, back);
         const amt = round2(Math.max(0, Number(amtInp?.value || 0)));
+        if (!isEdit && amt <= 0) return;
         const prev = existingBill?.shares ? existingBill.shares[uid] : null;
         if (prev) {
           const paid = Math.min(amt, sharePaid(prev));
@@ -3440,6 +3490,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           shares[uid] = { amount: amt, paidAmount: 0, status: "unpaid" };
         }
       });
+      if (Object.keys(shares).length === 0) {
+        toast(lang === "ar" ? "اختر شقة واحدة على الأقل بمبلغ أكبر من 0" : "Select at least 1 apartment with amount > 0");
+        return;
+      }
 
       const billObj = {
         id: existingBill?.id,
@@ -3737,7 +3791,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
               <a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl(u.phone, makeUnitReminderMessage(u)))}">💬 ${esc(t("waRemind"))}</a>
             ` : `
               ${st.netToPay > 0 && ipUrl ? `<a class="btn btn-instapay btn-block" id="udInstaPayAllBtn" target="_blank" rel="noopener" href="${esc(ipUrl)}">⚡ ${esc(t("instapayPayWord"))} ${esc(fmtMoney(st.netToPay))} ${esc(t("instapayViaWord"))}</a>` : ""}
-              <button type="button" class="btn btn-primary btn-block" id="udPickMeBtn">${isMe ? `✓ ${esc(t("myAptBadge"))}` : esc(t("thisIsMe"))}</button>
+              ${!myUnitId ? `<button type="button" class="btn btn-primary btn-block" id="udPickMeBtn">${esc(t("thisIsMe"))}</button>` : ""}
             `}
           </div>
           <div class="section-title" style="margin-top:16px"><h2>${esc(t("unpaidBillsListTitle"))}</h2></div>
@@ -3893,8 +3947,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
           <h3>💬 ${esc(t("waBlastTitle"))}</h3>
           <button type="button" class="link-btn" id="closeWaBlast">${esc(t("done"))}</button>
         </div>
-        ${pushStats ? `<div class="alert-box alert-qc" style="margin-top:10px">🔔 ${esc(t("pushSentToast"))} ${pushStats.sent}/${pushStats.targeted} ${esc(t("devicesWord"))}</div>` : ""}
-        <a class="btn btn-primary btn-block" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", groupMsg))}">📢 ${esc(t("waSendGroupBtn"))}</a>
+        ${pushStats ? `<div class="alert-box alert-qc" style="margin-top:10px">🔔 ${esc(t("pushSentToast"))} ${pushStats.sent}/${pushStats.targeted} ${esc(t("devicesWord"))}${typeof pushStats.targetedUnits === "number" ? ` (${pushStats.targetedUnits} ${esc(t("aptsWord"))})` : ""}</div>` : ""}
+        ${shareEntries.length > 1 ? `<a class="btn btn-primary btn-block" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(buildWhatsAppUrl("", groupMsg))}">📢 ${esc(t("waSendGroupBtn"))}</a>` : ""}
         <div class="section-title" style="margin-top:14px"><h2>${esc(t("waSendEachTitle"))}</h2></div>
         <div class="stack-sm">${rowsHtml}</div>
       </div>
@@ -3944,6 +3998,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         </div>
         <div class="btn-row" style="margin-top:14px">
           ${isEdit ? `<button type="button" class="btn btn-amber" id="unitOpenDepBtn">💰 ${esc(t("manageDepositBtn"))}</button>` : ""}
+          ${isEdit && (state.pushUnitCounts?.[existingUnit.id] || 0) > 0 ? `<button type="button" class="btn" id="unitClearPushBtn">🧹 ${esc(t("resetPushDevicesBtn"))} (${state.pushUnitCounts[existingUnit.id]})</button>` : ""}
           ${isEdit ? `<button type="button" class="btn btn-danger" id="delUnitBtn">${esc(t("del"))}</button>` : ""}
           <button type="button" class="btn btn-primary" id="saveUnitBtn">${esc(t("save"))}</button>
         </div>
@@ -3971,6 +4026,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
       $("#unitOpenDepBtn", back).onclick = () => {
         closeOverlay();
         openDepositSheet(existingUnit);
+      };
+    }
+    if ($("#unitClearPushBtn", back)) {
+      $("#unitClearPushBtn", back).onclick = async () => {
+        if (!confirm(t("confirmResetPushDevices"))) return;
+        try {
+          const res = await apiFetch("/api/owner/units", {
+            method: "POST",
+            body: JSON.stringify({ action: "clear_push", unitId: existingUnit.id })
+          });
+          closeOverlay();
+          await refreshState(true);
+          toast(`${t("resetPushDevicesBtn")}: ${res.removed || 0}`);
+        } catch (e) { toast(e.message || "Error"); }
       };
     }
 
@@ -4028,7 +4097,59 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
     openOverlay(back);
   }
 
-  function openNeighborWelcomeSheet(forcePick = false) {
+  function openSwitchAptCodeSheet() {
+    const back = document.createElement("div");
+    back.className = "sheet-back";
+    back.innerHTML = `
+      <div class="sheet" role="dialog">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>🔒 ${esc(t("switchCodeModalTitle"))}</h3>
+          <button type="button" class="link-btn" id="closeSwitchCodeSheet">${esc(t("cancel"))}</button>
+        </div>
+        <p class="lead" style="margin-top:8px">${esc(t("switchCodeModalDesc"))}</p>
+        <div class="field" style="margin-top:12px">
+          <label>${esc(t("switchCodeLbl"))}</label>
+          <input type="password" inputmode="numeric" id="switchCodeInput" placeholder="${esc(t("switchCodePlaceholder"))}" />
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="verifySwitchCodeBtn" style="margin-top:14px">${esc(t("unlockSwitchBtn"))}</button>
+      </div>
+    `;
+    bindSheetBackdrop(back, true);
+    $("#closeSwitchCodeSheet", back).onclick = closeOverlay;
+    $("#verifySwitchCodeBtn", back).onclick = async () => {
+      const code = ($("#switchCodeInput", back).value || "").trim();
+      if (!code) return;
+      if (state.cloud) {
+        try {
+          $("#verifySwitchCodeBtn", back).disabled = true;
+          await apiFetch("/api/neighbor/verify-switch-code", {
+            method: "POST",
+            body: JSON.stringify({ code })
+          });
+          closeOverlay();
+          openNeighborWelcomeSheet(true, true);
+        } catch (e) {
+          if ($("#verifySwitchCodeBtn", back)) $("#verifySwitchCodeBtn", back).disabled = false;
+          toast(e.message || "Invalid code");
+        }
+      } else {
+        if (code === (state.config.switchCode || "7100")) {
+          closeOverlay();
+          openNeighborWelcomeSheet(true, true);
+        } else {
+          toast("Invalid Apartment Switch Code");
+        }
+      }
+    };
+    openOverlay(back);
+  }
+
+  function openNeighborWelcomeSheet(forcePick = false, switchUnlocked = false) {
+    if (!isOwnerMode() && myUnitId && !switchUnlocked) {
+      openSwitchAptCodeSheet();
+      return;
+    }
     let pickedUnit = forcePick ? null : (unitById(myUnitId) || null);
     const back = document.createElement("div");
     back.className = "sheet-back";
@@ -4074,8 +4195,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
         $$("[data-wel-pick]", back).forEach((btn) => {
           btn.onclick = async () => {
             const uid = btn.getAttribute("data-wel-pick");
-            pickedUnit = unitById(uid);
-            if (!pickedUnit) return;
+            const candidate = unitById(uid);
+            if (!candidate) return;
+            if (!isOwnerMode() && !switchUnlocked && !confirm(t("confirmFirstAptPick"))) return;
+            pickedUnit = candidate;
             myUnitId = pickedUnit.id;
             store.set("unitId", myUnitId);
             if (state.cloud) await refreshState(true);
@@ -4095,7 +4218,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             <div class="grab"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <span class="badge badge-emerald">✓ ${esc(unitDisplay(pickedUnit))}</span>
-              <button type="button" class="link-btn" id="welChangeAptBtn">${esc(t("changeAptBtn"))}</button>
+              ${(isOwnerMode() || switchUnlocked) ? `<button type="button" class="link-btn" id="welChangeAptBtn">${esc(t("changeAptBtn"))}</button>` : ""}
             </div>
             ${needsIosInstall ? `
               <h3 style="margin-top:10px">📱 ${esc(t("welcomeIosStepTitle"))}</h3>
@@ -4109,10 +4232,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
             `}
           </div>
         `;
-        $("#welChangeAptBtn", back).onclick = () => {
-          pickedUnit = null;
-          renderStep();
-        };
+        if ($("#welChangeAptBtn", back)) {
+          $("#welChangeAptBtn", back).onclick = () => {
+            pickedUnit = null;
+            renderStep();
+          };
+        }
         if ($("#welEnablePushBtn", back)) {
           $("#welEnablePushBtn", back).onclick = async () => {
             const ok = await enablePushForCurrentDevice("neighbor");

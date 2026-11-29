@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { hashPin, sha256Hex } from "./auth.mts";
 
 export const DEFAULT_INSTAPAY_URL = "https://ipn.eg/S/attanbe/instapay/178cj3";
+export const DEFAULT_SWITCH_CODE = "7100";
 
 export interface BuildingConfig {
   buildingNameEn: string;
@@ -16,6 +17,9 @@ export interface BuildingConfig {
   ownerPinSalt: string;
   ownerPinHash: string;
   mustChangePin: boolean;
+  switchCodeSalt?: string;
+  switchCodeHash?: string;
+  switchCodePlain?: string;
 }
 
 export interface UnitRecord {
@@ -141,6 +145,8 @@ export async function createGroup(params: {
 }): Promise<{ config: BuildingConfig; units: UnitRecord[] }> {
   const g = normalizeGroupId(params.groupId);
   const { salt, hash } = hashPin(params.ownerPin);
+  const initSwitchCode = params.ownerPin.trim() === DEFAULT_SWITCH_CODE ? "7101" : DEFAULT_SWITCH_CODE;
+  const sw = hashPin(initSwitchCode);
   const nameEn = String(params.buildingNameEn || "").trim().slice(0, 80) || "Building Bills";
   const nameAr = String(params.buildingNameAr || "").trim().slice(0, 80) || nameEn;
   const curEn = String(params.currencyEn || "EGP").trim().slice(0, 12) || "EGP";
@@ -159,6 +165,9 @@ export async function createGroup(params: {
     ownerPinSalt: salt,
     ownerPinHash: hash,
     mustChangePin: false,
+    switchCodeSalt: sw.salt,
+    switchCodeHash: sw.hash,
+    switchCodePlain: initSwitchCode,
   };
 
   const count = Math.min(50, Math.max(1, Math.round(Number(params.apartmentCount) || 4)));
@@ -263,6 +272,7 @@ export function normalizeBill(b: BillRecord): BillRecord {
 
 function defaultConfig(): BuildingConfig {
   const { salt, hash } = hashPin("1234");
+  const sw = hashPin(DEFAULT_SWITCH_CODE);
   return {
     buildingNameEn: "71 HOME",
     buildingNameAr: "71 HOME — عمارة 71",
@@ -275,6 +285,9 @@ function defaultConfig(): BuildingConfig {
     ownerPinSalt: salt,
     ownerPinHash: hash,
     mustChangePin: true,
+    switchCodeSalt: sw.salt,
+    switchCodeHash: sw.hash,
+    switchCodePlain: DEFAULT_SWITCH_CODE,
   };
 }
 
@@ -445,7 +458,7 @@ export async function listAllSubscriptions(groupId = "default"): Promise<StoredS
   return results.filter((x): x is StoredSubscription => Boolean(x && x.endpoint && x.keys));
 }
 
-export function sanitizeConfig(cfg: BuildingConfig, groupId = "default") {
+export function sanitizeConfig(cfg: BuildingConfig, groupId = "default", isOwner = false) {
   const g = normalizeGroupId(groupId);
   return {
     buildingNameEn: cfg.buildingNameEn,
@@ -457,5 +470,7 @@ export function sanitizeConfig(cfg: BuildingConfig, groupId = "default") {
     instapayUrl: typeof cfg.instapayUrl === "string" ? cfg.instapayUrl : (g === "default" ? DEFAULT_INSTAPAY_URL : ""),
     appIcon: typeof cfg.appIcon === "string" ? cfg.appIcon : "",
     mustChangePin: cfg.mustChangePin,
+    switchCodeRequired: true,
+    switchCode: isOwner ? (cfg.switchCodePlain || DEFAULT_SWITCH_CODE) : "",
   };
 }
