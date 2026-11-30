@@ -2,7 +2,6 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 
 export interface OwnerTokenPayload {
   role: "owner";
-  groupId?: string;
   iat: number;
   exp: number;
 }
@@ -21,11 +20,10 @@ export function verifyPin(pin: string, salt: string, expectedHash: string): bool
   return timingSafeEqual(candidate, target);
 }
 
-export function createOwnerToken(secret: string, groupId = "default"): string {
+export function createOwnerToken(secret: string): string {
   const now = Date.now();
   const payload: OwnerTokenPayload = {
     role: "owner",
-    groupId,
     iat: now,
     exp: now + 30 * 24 * 60 * 60 * 1000,
   };
@@ -34,7 +32,7 @@ export function createOwnerToken(secret: string, groupId = "default"): string {
   return `${body}.${sig}`;
 }
 
-export function verifyOwnerToken(req: Request, secret: string, expectedGroupId = "default"): boolean {
+export function verifyOwnerToken(req: Request, secret: string): boolean {
   const auth = req.headers.get("authorization") || req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return false;
   const token = auth.slice(7).trim();
@@ -56,7 +54,6 @@ export function verifyOwnerToken(req: Request, secret: string, expectedGroupId =
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as OwnerTokenPayload;
     if (payload.role !== "owner") return false;
-    if ((payload.groupId || "default") !== expectedGroupId) return false;
     if (typeof payload.exp !== "number" || Date.now() > payload.exp) return false;
     return true;
   } catch {

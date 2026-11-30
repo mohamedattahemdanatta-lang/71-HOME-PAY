@@ -1,5 +1,5 @@
 /* 71 HOME — Offline-First iOS/Android PWA Service Worker with Web Push */
-const CACHE_NAME = "71home-pwa-v3-19";
+const CACHE_NAME = "71home-pwa-v3-8";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -76,7 +76,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   let data = {
-    title: "Building Bills",
+    title: "71 HOME • عمارة 71",
     body: "You have a new building bill or payment alert.",
     url: "./#alerts",
     tag: "home71-alert",
@@ -111,13 +111,9 @@ self.addEventListener("push", (event) => {
     (async () => {
       await self.registration.showNotification(data.title || "71 HOME", options);
       try {
-        const rawBadge = Number(data.badgeCount);
-        if (Number.isFinite(rawBadge) && rawBadge <= 0) {
-          if (self.navigator && typeof self.navigator.clearAppBadge === "function") {
-            await self.navigator.clearAppBadge();
-          }
-        } else if (self.navigator && typeof self.navigator.setAppBadge === "function") {
-          await self.navigator.setAppBadge(Math.max(1, Number.isFinite(rawBadge) ? rawBadge : 1));
+        if (self.navigator && typeof self.navigator.setAppBadge === "function") {
+          const count = Math.max(1, Number(data.badgeCount) || 1);
+          await self.navigator.setAppBadge(count);
         }
       } catch (e) {}
     })()

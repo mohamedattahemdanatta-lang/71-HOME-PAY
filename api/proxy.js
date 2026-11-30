@@ -45,7 +45,7 @@ export default async function handler(req, res) {
     }
 
     const headers = {};
-    for (const key of ["authorization", "content-type", "accept", "x-group-id"]) {
+    for (const key of ["authorization", "content-type", "accept"]) {
       const val = req.headers && req.headers[key];
       if (val) headers[key] = Array.isArray(val) ? val.join(", ") : val;
     }
