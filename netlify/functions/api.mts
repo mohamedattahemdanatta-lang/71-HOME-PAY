@@ -682,9 +682,10 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     return errRes("Unsupported poll action", 400);
   }
 
-  // POST /api/neighbor/submit-bill (Member submits a bill they paid directly to Owner ONLY)
+  // POST /api/neighbor/submit-bill (Member submits paid bill OR advance credit deposit request to Owner ONLY)
   if (method === "POST" && path === "/api/neighbor/submit-bill") {
     const body = await readJson<{
+      kind?: "expense" | "deposit";
       unitId?: string;
       category?: string;
       title?: string;
@@ -692,11 +693,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       notes?: string;
       receiptImage?: string;
     }>(req);
+    const kind = body?.kind === "deposit" ? "deposit" : "expense";
     const unitId = String(body?.unitId || "").trim();
-    const title = String(body?.title || "").trim().slice(0, 120);
+    const rawTitle = String(body?.title || "").trim();
+    const title = (rawTitle || (kind === "deposit" ? "Advance Credit Deposit" : "")).slice(0, 120);
     const amount = round2(Number(body?.amount || 0));
     const notes = String(body?.notes || "").trim().slice(0, 400);
-    const category = String(body?.category || "other").trim().slice(0, 32);
+    const category = kind === "deposit" ? "deposit" : String(body?.category || "other").trim().slice(0, 32);
     const rawImg = typeof body?.receiptImage === "string" && body.receiptImage.startsWith("data:image/")
       ? body.receiptImage
       : "";
@@ -723,6 +726,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     const unitLabel = `Apt ${unit.aptNumber}${unit.name ? ` (${unit.name})` : ""}`;
     const record: ExpenseSubmissionRecord = {
       id,
+      kind,
       unitId,
       unitLabel,
       category,
@@ -746,9 +750,16 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       return true;
     });
 
+    const pushTitle = kind === "deposit"
+      ? `💰 Credit Deposit Request • ${unitLabel}`
+      : `📤 Paid Bill Submitted • ${unitLabel}`;
+    const pushBody = kind === "deposit"
+      ? `${amount} ${cfg.currencyEn} via InstaPay${notes ? ` (${notes})` : ""}${imageUpdatedAt ? " • Screenshot attached" : ""}. Tap to confirm & add to balance.`
+      : `${title}: ${amount} ${cfg.currencyEn}${notes ? ` (${notes})` : ""}${imageUpdatedAt ? " • Receipt attached" : ""}`;
+
     const pushStats = await sendPushToSubscriptions(ownerSubs, {
-      title: `📤 Paid Bill Submitted • ${unitLabel}`,
-      body: `${title}: ${amount} ${cfg.currencyEn}${notes ? ` (${notes})` : ""}${imageUpdatedAt ? " • Receipt attached" : ""}`,
+      title: pushTitle,
+      body: pushBody,
       url: `${groupUrlPrefix}#bills`,
       tag: `sub-bill-${id}`,
       badgeCount: 1,
@@ -954,6 +965,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       bill?: Partial<BillRecord>;
       sendPushNow?: boolean;
       autoApplyDeposit?: boolean;
+      deductDepositUnitIds?: string[];
       billImage?: string;
       copyFromSubmissionId?: string;
     }>(req);
@@ -975,6 +987,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       const units = await getUnits(groupId);
       let unitsChanged = false;
       const shares: Record<string, BillShare> = {};
+      const depositDeductedMap = new Map<string, { used: number; remainingDeposit: number; shareRemaining: number }>();
 
       if (b?.shares && typeof b.shares === "object") {
         for (const [uid, sh] of Object.entries(b.shares)) {
@@ -988,7 +1001,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
               : 0;
           let depositUsed = 0;
 
-          if (body.autoApplyDeposit && amt > paidAmount) {
+          const shouldDeduct = Array.isArray(body.deductDepositUnitIds)
+            ? body.deductDepositUnitIds.includes(uid)
+            : Boolean(body.autoApplyDeposit);
+
+          if (shouldDeduct && amt > paidAmount) {
             const uIdx = units.findIndex((u) => u.id === uid);
             if (uIdx !== -1 && units[uIdx].depositBalance > 0) {
               const rem = round2(amt - paidAmount);
@@ -998,6 +1015,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
                 paidAmount = round2(paidAmount + used);
                 depositUsed = used;
                 unitsChanged = true;
+                depositDeductedMap.set(uid, {
+                  used,
+                  remainingDeposit: units[uIdx].depositBalance,
+                  shareRemaining: round2(amt - paidAmount),
+                });
               }
             }
           }
@@ -1103,9 +1125,11 @@ export default async (req: Request, _context: Context): Promise<Response> => {
             const rem = round2(Math.max(0, Number(sh?.amount || 0) - Number(sh?.paidAmount || 0)));
             const unit = units.find((u) => u.id === uid);
             const aptTxt = unit ? `Apt ${unit.aptNumber}: ` : "";
+            const dedInfo = depositDeductedMap.get(uid);
+            const dedSuffix = dedInfo ? ` (Credit used: ${dedInfo.used} ${cfg.currencyEn}, Remaining credit: ${dedInfo.remainingDeposit} ${cfg.currencyEn})` : "";
             const unitBody = newBill.dueDate
-              ? `${aptTxt}${rem} ${cfg.currencyEn} due (${newBill.dueDate}). Tap to view & pay.`
-              : `${aptTxt}${rem} ${cfg.currencyEn} due. Tap to view & pay.`;
+              ? `${aptTxt}${rem} ${cfg.currencyEn} due (${newBill.dueDate}).${dedSuffix} Tap to view & pay.`
+              : `${aptTxt}${rem} ${cfg.currencyEn} due.${dedSuffix} Tap to view & pay.`;
             const badgeCount = Math.max(1, countUnpaidBillsForUnit(bills, uid));
             const res = await sendPushToSubscriptions(unitSubs, {
               title: alertTitle,
@@ -1141,6 +1165,40 @@ export default async (req: Request, _context: Context): Promise<Response> => {
           pushStats,
         };
         alerts.unshift(alertRecord);
+        for (const [uid, ded] of depositDeductedMap.entries()) {
+          if (ded.shareRemaining === 0) {
+            const unit = units.find((u) => u.id === uid);
+            const aptTxt = unit ? `Apt ${unit.aptNumber}: ` : "";
+            const seenDep = new Set<string>();
+            const unitSubs = subs.filter((s) => {
+              if (s.unitId !== uid) return false;
+              if (seenDep.has(s.endpoint)) return false;
+              seenDep.add(s.endpoint);
+              return true;
+            });
+            const creditTitle = `💰 Paid from Credit Balance • ${newBill.title}`;
+            const creditBody = `${aptTxt}${ded.used} ${cfg.currencyEn} deducted from your credit balance. Remaining credit: ${ded.remainingDeposit} ${cfg.currencyEn}.`;
+            if (unitSubs.length) {
+              await sendPushToSubscriptions(unitSubs, {
+                title: creditTitle,
+                body: creditBody,
+                url: `${groupUrlPrefix}#bill/${newBill.id}`,
+                tag: `bill-credit-${newBill.id}-${uid}`,
+                badgeCount: Math.max(0, countUnpaidBillsForUnit(bills, uid)),
+              });
+            }
+            alerts.unshift({
+              id: `a-${randomUUID().slice(0, 8)}`,
+              type: "announcement",
+              title: creditTitle,
+              body: creditBody,
+              targetType: "units",
+              targetUnitIds: [uid],
+              billId: newBill.id,
+              createdAt: new Date().toISOString(),
+            });
+          }
+        }
         await saveAlerts(alerts, groupId);
       }
 
@@ -1510,11 +1568,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     ]);
 
     let unitsChanged = false;
+    let updatedBalance = 0;
     if (body.action === "credit_deposit") {
       const uIdx = units.findIndex((u) => u.id === sub.unitId);
       if (uIdx !== -1) {
         units[uIdx].depositBalance = round2((units[uIdx].depositBalance || 0) + sub.amount);
-        units[uIdx].depositNote = ownerNote || `Paid bill: ${sub.title} (+${sub.amount})`;
+        updatedBalance = units[uIdx].depositBalance;
+        units[uIdx].depositNote = ownerNote || (sub.kind === "deposit" ? `InstaPay credit deposit (+${sub.amount})` : `Paid bill: ${sub.title} (+${sub.amount})`);
         unitsChanged = true;
         await saveUnits(units, groupId);
       }
@@ -1532,19 +1592,24 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     submissions[idx] = sub;
     await saveSubmissions(submissions, groupId);
 
+    const isDepositReq = sub.kind === "deposit";
     const statusText =
       sub.status === "credited"
-        ? `Credited +${sub.amount} ${cfg.currencyEn} to your deposit balance`
+        ? (isDepositReq
+            ? `Your deposit of ${sub.amount} ${cfg.currencyEn} is confirmed! New balance: ${updatedBalance} ${cfg.currencyEn}`
+            : `Credited +${sub.amount} ${cfg.currencyEn} to your deposit balance`)
         : sub.status === "approved"
         ? "Approved by Owner"
         : "Declined by Owner";
-    const alertTitle = `Submitted Bill Update • ${sub.title}`;
+    const alertTitle = sub.status === "credited" && isDepositReq
+      ? `💰 Credit Confirmed • +${sub.amount} ${cfg.currencyEn}`
+      : `${isDepositReq ? "Deposit Request Update" : "Submitted Bill Update"} • ${sub.title}`;
     const alertBody = `${sub.unitLabel}: ${statusText}${ownerNote ? ` (${ownerNote})` : ""}.`;
     const unitSubs = subs.filter((s) => s.unitId === sub.unitId);
     const pushStats = await sendPushToSubscriptions(unitSubs, {
       title: alertTitle,
       body: alertBody,
-      url: `${groupUrlPrefix}#bills`,
+      url: isDepositReq ? `${groupUrlPrefix}#neighbors` : `${groupUrlPrefix}#bills`,
       tag: `sub-status-${sub.id}`,
       badgeCount: Math.max(1, countUnpaidBillsForUnit(bills, sub.unitId)),
     });

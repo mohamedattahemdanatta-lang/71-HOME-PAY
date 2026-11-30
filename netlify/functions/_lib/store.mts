@@ -82,6 +82,7 @@ export interface PollRecord {
 
 export interface ExpenseSubmissionRecord {
   id: string;
+  kind?: "expense" | "deposit";
   unitId: string;
   unitLabel: string;
   category: string;
