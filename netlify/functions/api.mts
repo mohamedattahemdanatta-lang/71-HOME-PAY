@@ -8,13 +8,20 @@ import {
   type BillShare,
   type BuildingConfig,
   DEFAULT_SWITCH_CODE,
+  type ExpenseSubmissionRecord,
+  type PollOption,
+  type PollRecord,
   createGroup,
   deleteSubscriptionByEndpoint,
   deriveShareStatus,
   getAlerts,
+  getBillImage,
   getBills,
   getConfig,
   getPaymentProof,
+  getPolls,
+  getSubmissionImage,
+  getSubmissions,
   getTokenSecret,
   getUnits,
   groupExists,
@@ -25,9 +32,13 @@ import {
   round2,
   sanitizeConfig,
   saveAlerts,
+  saveBillImage,
   saveBills,
   saveConfig,
   savePaymentProof,
+  savePolls,
+  saveSubmissionImage,
+  saveSubmissions,
   saveUnits,
   type ShareStatus,
   type UnitRecord,
@@ -85,6 +96,21 @@ function verifySwitchCode(code: string, cfg: BuildingConfig): boolean {
     return verifyPin(trimmed, cfg.switchCodeSalt, cfg.switchCodeHash);
   }
   return trimmed === DEFAULT_SWITCH_CODE;
+}
+
+function serveStoredImage(dataUrl: string | null, notFoundMsg: string): Response {
+  const match = typeof dataUrl === "string"
+    ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+\/=]+)$/)
+    : null;
+  if (!match) return errRes(notFoundMsg, 404);
+  const buf = Buffer.from(match[2], "base64");
+  return new Response(buf, {
+    status: 200,
+    headers: {
+      "content-type": match[1],
+      "cache-control": "no-cache",
+    },
+  });
 }
 
 export default async (req: Request, _context: Context): Promise<Response> => {
@@ -187,19 +213,25 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     if (groupId !== "default" && !(await groupExists(groupId))) {
       return errRes("Group not found", 404);
     }
-    const dataUrl = await getPaymentProof(billId, unitId, groupId);
-    const match = typeof dataUrl === "string"
-      ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+\/=]+)$/)
-      : null;
-    if (!match) return errRes("Payment proof not found", 404);
-    const buf = Buffer.from(match[2], "base64");
-    return new Response(buf, {
-      status: 200,
-      headers: {
-        "content-type": match[1],
-        "cache-control": "no-cache",
-      },
-    });
+    return serveStoredImage(await getPaymentProof(billId, unitId, groupId), "Payment proof not found");
+  }
+
+  if (method === "GET" && path === "/api/bill-image") {
+    const billId = String(url.searchParams.get("billId") || "").trim();
+    if (!billId) return errRes("billId is required", 400);
+    if (groupId !== "default" && !(await groupExists(groupId))) {
+      return errRes("Group not found", 404);
+    }
+    return serveStoredImage(await getBillImage(billId, groupId), "Bill photo not found");
+  }
+
+  if (method === "GET" && path === "/api/submission-image") {
+    const id = String(url.searchParams.get("id") || "").trim();
+    if (!id) return errRes("id is required", 400);
+    if (groupId !== "default" && !(await groupExists(groupId))) {
+      return errRes("Group not found", 404);
+    }
+    return serveStoredImage(await getSubmissionImage(id, groupId), "Submission photo not found");
   }
 
   if (method === "GET" && path === "/api/manifest") {
@@ -255,11 +287,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
   // GET /api/state
   if (method === "GET" && path === "/api/state") {
     const reqUnitId = String(url.searchParams.get("unitId") || "").trim();
-    const [cfg, units, bills, alerts, subs, vapid] = await Promise.all([
+    const [cfg, units, bills, alerts, polls, submissions, subs, vapid] = await Promise.all([
       getConfig(groupId),
       getUnits(groupId),
       getBills(groupId),
       getAlerts(groupId),
+      getPolls(groupId),
+      getSubmissions(groupId),
       listAllSubscriptions(groupId),
       getVapidKeys(),
     ]);
@@ -320,6 +354,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       ? { [reqUnitId]: pushUnitCounts[reqUnitId] || 0 }
       : {};
 
+    const safePolls = isOwner || reqUnitId ? polls : [];
+    const safeSubmissions = isOwner
+      ? submissions
+      : reqUnitId
+      ? submissions.filter((s) => s.unitId === reqUnitId)
+      : [];
+
     return jsonRes({
       ok: true,
       cloud: true,
@@ -329,6 +370,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       units: safeUnits,
       bills: safeBills,
       alerts: safeAlerts,
+      polls: safePolls,
+      submissions: safeSubmissions,
       vapidPublicKey: vapid.publicKey,
       pushUnitCounts: safePushUnitCounts,
       ownerPushCount: isOwner ? ownerPushCount : 0,
@@ -500,6 +543,223 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       return errRes("Invalid Apartment Switch Code — ask the Building Owner", 401);
     }
     return jsonRes({ ok: true });
+  }
+
+  // POST /api/polls (Create & push a poll from Owner OR any member to the rest)
+  if (method === "POST" && path === "/api/polls") {
+    const body = await readJson<{
+      question?: string;
+      description?: string;
+      options?: string[];
+      unitId?: string;
+      sendPushNow?: boolean;
+    }>(req);
+
+    const unitId = String(body?.unitId || "").trim();
+    const question = String(body?.question || "").trim().slice(0, 200);
+    const description = String(body?.description || "").trim().slice(0, 400);
+    const rawOpts = Array.isArray(body?.options) ? body.options : [];
+    const cleanOpts: PollOption[] = rawOpts
+      .map((txt, i) => ({ id: `opt${i + 1}`, text: String(txt || "").trim().slice(0, 100) }))
+      .filter((o) => Boolean(o.text))
+      .slice(0, 6);
+
+    if (!question || cleanOpts.length < 2) {
+      return errRes("Poll question and at least 2 options are required", 400);
+    }
+
+    const [units, polls, subs] = await Promise.all([
+      getUnits(groupId),
+      getPolls(groupId),
+      listAllSubscriptions(groupId),
+    ]);
+    const creatorUnit = unitId ? units.find((u) => u.id === unitId) : undefined;
+    if (!isOwner && !creatorUnit) {
+      return errRes("Select your apartment first to create a poll", 403);
+    }
+
+    const createdByLabel = isOwner
+      ? "Building Owner"
+      : creatorUnit
+      ? `Apt ${creatorUnit.aptNumber}${creatorUnit.name ? ` (${creatorUnit.name})` : ""}`
+      : "Neighbor";
+
+    const newPoll: PollRecord = {
+      id: `poll-${randomUUID().slice(0, 8)}`,
+      question,
+      description,
+      options: cleanOpts,
+      votes: {},
+      status: "open",
+      createdByRole: isOwner ? "owner" : "neighbor",
+      createdByUnitId: creatorUnit?.id,
+      createdByLabel,
+      createdAt: new Date().toISOString(),
+    };
+
+    polls.unshift(newPoll);
+    await savePolls(polls, groupId);
+
+    let pushStats = { targeted: 0, sent: 0, failed: 0, removed: 0 };
+    if (body?.sendPushNow !== false) {
+      const seenEndpoints = new Set<string>();
+      const targetSubs = subs.filter((s) => {
+        if (!isOwner && creatorUnit && s.unitId === creatorUnit.id && s.role !== "owner") return false;
+        if (seenEndpoints.has(s.endpoint)) return false;
+        seenEndpoints.add(s.endpoint);
+        return true;
+      });
+      pushStats = await sendPushToSubscriptions(targetSubs, {
+        title: `📊 New Poll • ${createdByLabel}`,
+        body: question,
+        url: `${groupUrlPrefix}#alerts/polls`,
+        tag: `poll-${newPoll.id}`,
+        badgeCount: 1,
+      });
+    }
+
+    return jsonRes({ ok: true, poll: newPoll, polls, pushStats });
+  }
+
+  // POST /api/polls/vote
+  if (method === "POST" && path === "/api/polls/vote") {
+    const body = await readJson<{ pollId?: string; optionId?: string; unitId?: string }>(req);
+    const pollId = String(body?.pollId || "").trim();
+    const optionId = String(body?.optionId || "").trim();
+    const unitId = String(body?.unitId || "").trim();
+    if (!pollId || !optionId) return errRes("pollId and optionId are required", 400);
+
+    const [units, polls] = await Promise.all([getUnits(groupId), getPolls(groupId)]);
+    const idx = polls.findIndex((p) => p.id === pollId);
+    if (idx === -1) return errRes("Poll not found", 404);
+    const poll = polls[idx];
+    if (poll.status !== "open") return errRes("This poll is closed", 400);
+    if (!poll.options.some((o) => o.id === optionId)) return errRes("Invalid poll option", 400);
+
+    const validUnit = unitId ? units.find((u) => u.id === unitId) : undefined;
+    const voterKey = validUnit ? validUnit.id : isOwner ? "__owner__" : "";
+    if (!voterKey) return errRes("Select your apartment first to vote", 403);
+
+    poll.votes = { ...(poll.votes || {}), [voterKey]: optionId };
+    polls[idx] = poll;
+    await savePolls(polls, groupId);
+
+    return jsonRes({ ok: true, poll, polls });
+  }
+
+  // POST /api/polls/manage (Owner or creator can close/reopen/delete poll)
+  if (method === "POST" && path === "/api/polls/manage") {
+    const body = await readJson<{
+      action?: "close" | "reopen" | "delete";
+      pollId?: string;
+      unitId?: string;
+    }>(req);
+    const pollId = String(body?.pollId || "").trim();
+    const unitId = String(body?.unitId || "").trim();
+    if (!pollId || !body?.action) return errRes("pollId and action are required", 400);
+
+    const polls = await getPolls(groupId);
+    const idx = polls.findIndex((p) => p.id === pollId);
+    if (idx === -1) return errRes("Poll not found", 404);
+    const poll = polls[idx];
+
+    const isCreator = Boolean(unitId && poll.createdByUnitId && poll.createdByUnitId === unitId);
+    if (!isOwner && !isCreator) {
+      return errRes("Only the poll creator or Building Owner can manage this poll", 403);
+    }
+
+    if (body.action === "delete") {
+      const next = polls.filter((p) => p.id !== pollId);
+      await savePolls(next, groupId);
+      return jsonRes({ ok: true, polls: next });
+    }
+    if (body.action === "close" || body.action === "reopen") {
+      poll.status = body.action === "close" ? "closed" : "open";
+      polls[idx] = poll;
+      await savePolls(polls, groupId);
+      return jsonRes({ ok: true, poll, polls });
+    }
+    return errRes("Unsupported poll action", 400);
+  }
+
+  // POST /api/neighbor/submit-bill (Member submits a bill they paid directly to Owner ONLY)
+  if (method === "POST" && path === "/api/neighbor/submit-bill") {
+    const body = await readJson<{
+      unitId?: string;
+      category?: string;
+      title?: string;
+      amount?: number;
+      notes?: string;
+      receiptImage?: string;
+    }>(req);
+    const unitId = String(body?.unitId || "").trim();
+    const title = String(body?.title || "").trim().slice(0, 120);
+    const amount = round2(Number(body?.amount || 0));
+    const notes = String(body?.notes || "").trim().slice(0, 400);
+    const category = String(body?.category || "other").trim().slice(0, 32);
+    const rawImg = typeof body?.receiptImage === "string" && body.receiptImage.startsWith("data:image/")
+      ? body.receiptImage
+      : "";
+
+    if (!unitId || !title || !(amount > 0)) {
+      return errRes("Apartment, title, and amount > 0 are required", 400);
+    }
+
+    const [cfg, units, submissions, subs] = await Promise.all([
+      getConfig(groupId),
+      getUnits(groupId),
+      getSubmissions(groupId),
+      listAllSubscriptions(groupId),
+    ]);
+    const unit = units.find((u) => u.id === unitId);
+    if (!unit) return errRes("Apartment unit not found", 404);
+
+    const id = `sub-${randomUUID().slice(0, 8)}`;
+    let imageUpdatedAt: string | null = null;
+    if (rawImg) {
+      imageUpdatedAt = await saveSubmissionImage(id, rawImg, groupId);
+    }
+
+    const unitLabel = `Apt ${unit.aptNumber}${unit.name ? ` (${unit.name})` : ""}`;
+    const record: ExpenseSubmissionRecord = {
+      id,
+      unitId,
+      unitLabel,
+      category,
+      title,
+      amount,
+      notes,
+      imageUpdatedAt,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+    };
+
+    submissions.unshift(record);
+    await saveSubmissions(submissions, groupId);
+
+    const seenOwnerEndpoints = new Set<string>();
+    const ownerSubs = subs.filter((s) => {
+      if (s.role !== "owner" && s.unitId !== "__owner__") return false;
+      if (seenOwnerEndpoints.has(s.endpoint)) return false;
+      seenOwnerEndpoints.add(s.endpoint);
+      return true;
+    });
+
+    const pushStats = await sendPushToSubscriptions(ownerSubs, {
+      title: `📤 Paid Bill Submitted • ${unitLabel}`,
+      body: `${title}: ${amount} ${cfg.currencyEn}${notes ? ` (${notes})` : ""}${imageUpdatedAt ? " • Receipt attached" : ""}`,
+      url: `${groupUrlPrefix}#bills`,
+      tag: `sub-bill-${id}`,
+      badgeCount: 1,
+    });
+
+    return jsonRes({
+      ok: true,
+      submission: record,
+      submissions: isOwner ? submissions : submissions.filter((s) => s.unitId === unitId),
+      pushStats,
+    });
   }
 
   // All routes below require Owner authentication
@@ -694,6 +954,8 @@ export default async (req: Request, _context: Context): Promise<Response> => {
       bill?: Partial<BillRecord>;
       sendPushNow?: boolean;
       autoApplyDeposit?: boolean;
+      billImage?: string;
+      copyFromSubmissionId?: string;
     }>(req);
     if (!body?.action) return errRes("action is required", 400);
 
@@ -754,8 +1016,34 @@ export default async (req: Request, _context: Context): Promise<Response> => {
 
       if (unitsChanged) await saveUnits(units, groupId);
 
+      const newBillId = `b-${randomUUID().slice(0, 8)}`;
+      let billImageUpdatedAt: string | null = null;
+      const rawBillImg = typeof body.billImage === "string" && body.billImage.startsWith("data:image/")
+        ? body.billImage
+        : "";
+      const fromSubId = String(body.copyFromSubmissionId || "").trim();
+
+      if (rawBillImg) {
+        billImageUpdatedAt = await saveBillImage(newBillId, rawBillImg, groupId);
+      } else if (fromSubId) {
+        const subImg = await getSubmissionImage(fromSubId, groupId);
+        if (subImg && subImg.startsWith("data:image/")) {
+          billImageUpdatedAt = await saveBillImage(newBillId, subImg, groupId);
+        }
+      }
+
+      if (fromSubId) {
+        const submissions = await getSubmissions(groupId);
+        const sIdx = submissions.findIndex((s) => s.id === fromSubId);
+        if (sIdx !== -1 && submissions[sIdx].status === "pending") {
+          submissions[sIdx].status = "approved";
+          submissions[sIdx].resolvedAt = new Date().toISOString();
+          await saveSubmissions(submissions, groupId);
+        }
+      }
+
       const newBill: BillRecord = normalizeBill({
-        id: `b-${randomUUID().slice(0, 8)}`,
+        id: newBillId,
         category: String(b?.category || "other"),
         title: title.slice(0, 120),
         month: String(b?.month || new Date().toISOString().slice(0, 7)).slice(0, 20),
@@ -764,6 +1052,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         dueDate: String(b?.dueDate || "").slice(0, 20),
         notes: String(b?.notes || "").trim().slice(0, 400),
         instapayUrl: typeof b?.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : "",
+        billImageUpdatedAt,
         createdAt: new Date().toISOString(),
         shares,
       });
@@ -899,6 +1188,13 @@ export default async (req: Request, _context: Context): Promise<Response> => {
           ? round2(b.totalAmount)
           : round2(Object.values(mergedShares).reduce((s, x) => s + Number(x.amount || 0), 0));
 
+      let nextBillImageUpdatedAt = cur.billImageUpdatedAt || null;
+      if (body.billImage === "") {
+        nextBillImageUpdatedAt = null;
+      } else if (typeof body.billImage === "string" && body.billImage.startsWith("data:image/")) {
+        nextBillImageUpdatedAt = await saveBillImage(id, body.billImage, groupId);
+      }
+
       bills[idx] = normalizeBill({
         ...cur,
         category: typeof b.category === "string" ? b.category : cur.category,
@@ -909,6 +1205,7 @@ export default async (req: Request, _context: Context): Promise<Response> => {
         dueDate: typeof b.dueDate === "string" ? b.dueDate.slice(0, 20) : cur.dueDate,
         notes: typeof b.notes === "string" ? b.notes.trim().slice(0, 400) : cur.notes,
         instapayUrl: typeof b.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : cur.instapayUrl || "",
+        billImageUpdatedAt: nextBillImageUpdatedAt,
         shares: mergedShares,
       });
       await saveBills(bills, groupId);
@@ -1180,6 +1477,90 @@ export default async (req: Request, _context: Context): Promise<Response> => {
     await saveAlerts(alerts, groupId);
 
     return jsonRes({ ok: true, alert: newAlert, alerts, pushStats });
+  }
+
+  // POST /api/owner/submissions (Review neighbor-submitted paid bills)
+  if (method === "POST" && path === "/api/owner/submissions") {
+    const body = await readJson<{
+      action?: "credit_deposit" | "approve" | "decline" | "delete";
+      submissionId?: string;
+      ownerNote?: string;
+    }>(req);
+    const id = String(body?.submissionId || "").trim();
+    if (!id || !body?.action) return errRes("submissionId and action are required", 400);
+
+    const submissions = await getSubmissions(groupId);
+    const idx = submissions.findIndex((s) => s.id === id);
+    if (idx === -1) return errRes("Submission not found", 404);
+
+    if (body.action === "delete") {
+      const next = submissions.filter((s) => s.id !== id);
+      await saveSubmissions(next, groupId);
+      return jsonRes({ ok: true, submissions: next });
+    }
+
+    const sub = submissions[idx];
+    const ownerNote = String(body.ownerNote || "").trim().slice(0, 200);
+    const [cfg, units, bills, subs, alerts] = await Promise.all([
+      getConfig(groupId),
+      getUnits(groupId),
+      getBills(groupId),
+      listAllSubscriptions(groupId),
+      getAlerts(groupId),
+    ]);
+
+    let unitsChanged = false;
+    if (body.action === "credit_deposit") {
+      const uIdx = units.findIndex((u) => u.id === sub.unitId);
+      if (uIdx !== -1) {
+        units[uIdx].depositBalance = round2((units[uIdx].depositBalance || 0) + sub.amount);
+        units[uIdx].depositNote = ownerNote || `Paid bill: ${sub.title} (+${sub.amount})`;
+        unitsChanged = true;
+        await saveUnits(units, groupId);
+      }
+      sub.status = "credited";
+    } else if (body.action === "approve") {
+      sub.status = "approved";
+    } else if (body.action === "decline") {
+      sub.status = "declined";
+    } else {
+      return errRes("Unsupported submission action", 400);
+    }
+
+    sub.ownerNote = ownerNote;
+    sub.resolvedAt = new Date().toISOString();
+    submissions[idx] = sub;
+    await saveSubmissions(submissions, groupId);
+
+    const statusText =
+      sub.status === "credited"
+        ? `Credited +${sub.amount} ${cfg.currencyEn} to your deposit balance`
+        : sub.status === "approved"
+        ? "Approved by Owner"
+        : "Declined by Owner";
+    const alertTitle = `Submitted Bill Update • ${sub.title}`;
+    const alertBody = `${sub.unitLabel}: ${statusText}${ownerNote ? ` (${ownerNote})` : ""}.`;
+    const unitSubs = subs.filter((s) => s.unitId === sub.unitId);
+    const pushStats = await sendPushToSubscriptions(unitSubs, {
+      title: alertTitle,
+      body: alertBody,
+      url: `${groupUrlPrefix}#bills`,
+      tag: `sub-status-${sub.id}`,
+      badgeCount: Math.max(1, countUnpaidBillsForUnit(bills, sub.unitId)),
+    });
+    alerts.unshift({
+      id: `a-${randomUUID().slice(0, 8)}`,
+      type: "announcement",
+      title: alertTitle,
+      body: alertBody,
+      targetType: "units",
+      targetUnitIds: [sub.unitId],
+      createdAt: new Date().toISOString(),
+      pushStats,
+    });
+    await saveAlerts(alerts, groupId);
+
+    return jsonRes({ ok: true, submission: sub, submissions, units: unitsChanged ? units : undefined, pushStats });
   }
 
   return errRes("Not found", 404);

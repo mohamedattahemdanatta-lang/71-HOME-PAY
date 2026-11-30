@@ -57,8 +57,42 @@ export interface BillRecord {
   dueDate: string;
   notes: string;
   instapayUrl?: string;
+  billImageUpdatedAt?: string | null;
   createdAt: string;
   shares: Record<string, BillShare>;
+}
+
+export interface PollOption {
+  id: string;
+  text: string;
+}
+
+export interface PollRecord {
+  id: string;
+  question: string;
+  description?: string;
+  options: PollOption[];
+  votes: Record<string, string>;
+  status: "open" | "closed";
+  createdByRole: "owner" | "neighbor";
+  createdByUnitId?: string;
+  createdByLabel: string;
+  createdAt: string;
+}
+
+export interface ExpenseSubmissionRecord {
+  id: string;
+  unitId: string;
+  unitLabel: string;
+  category: string;
+  title: string;
+  amount: number;
+  notes: string;
+  imageUpdatedAt?: string | null;
+  status: "pending" | "approved" | "credited" | "declined";
+  ownerNote?: string;
+  createdAt: string;
+  resolvedAt?: string | null;
 }
 
 export interface PushStats {
@@ -268,6 +302,7 @@ export function normalizeBill(b: BillRecord): BillRecord {
     ...b,
     totalAmount: round2(b.totalAmount),
     instapayUrl: typeof b.instapayUrl === "string" ? b.instapayUrl.trim().slice(0, 240) : "",
+    billImageUpdatedAt: b.billImageUpdatedAt || null,
     shares,
   };
 }
@@ -400,6 +435,66 @@ export async function savePaymentProof(
 
 export async function getPaymentProof(billId: string, unitId: string, groupId = "default"): Promise<string | null> {
   const rec = (await dataStore().get(gKey(groupId, `proof/${billId}/${unitId}`), { type: "json" })) as {
+    dataUrl?: string;
+  } | null;
+  return rec && typeof rec.dataUrl === "string" ? rec.dataUrl : null;
+}
+
+export async function saveBillImage(
+  billId: string,
+  dataUrl: string,
+  groupId = "default"
+): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  await dataStore().setJSON(gKey(groupId, `bill-img/${billId}`), {
+    dataUrl: dataUrl.slice(0, 800000),
+    updatedAt,
+  });
+  return updatedAt;
+}
+
+export async function getBillImage(billId: string, groupId = "default"): Promise<string | null> {
+  const rec = (await dataStore().get(gKey(groupId, `bill-img/${billId}`), { type: "json" })) as {
+    dataUrl?: string;
+  } | null;
+  return rec && typeof rec.dataUrl === "string" ? rec.dataUrl : null;
+}
+
+export async function getPolls(groupId = "default"): Promise<PollRecord[]> {
+  const g = normalizeGroupId(groupId);
+  const items = (await dataStore().get(gKey(g, "meta/polls"), { type: "json" })) as PollRecord[] | null;
+  return Array.isArray(items) ? items : [];
+}
+
+export async function savePolls(polls: PollRecord[], groupId = "default"): Promise<void> {
+  await dataStore().setJSON(gKey(groupId, "meta/polls"), polls.slice(0, 50));
+}
+
+export async function getSubmissions(groupId = "default"): Promise<ExpenseSubmissionRecord[]> {
+  const g = normalizeGroupId(groupId);
+  const items = (await dataStore().get(gKey(g, "meta/submissions"), { type: "json" })) as ExpenseSubmissionRecord[] | null;
+  return Array.isArray(items) ? items : [];
+}
+
+export async function saveSubmissions(submissions: ExpenseSubmissionRecord[], groupId = "default"): Promise<void> {
+  await dataStore().setJSON(gKey(groupId, "meta/submissions"), submissions.slice(0, 60));
+}
+
+export async function saveSubmissionImage(
+  subId: string,
+  dataUrl: string,
+  groupId = "default"
+): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  await dataStore().setJSON(gKey(groupId, `submission-img/${subId}`), {
+    dataUrl: dataUrl.slice(0, 800000),
+    updatedAt,
+  });
+  return updatedAt;
+}
+
+export async function getSubmissionImage(subId: string, groupId = "default"): Promise<string | null> {
+  const rec = (await dataStore().get(gKey(groupId, `submission-img/${subId}`), { type: "json" })) as {
     dataUrl?: string;
   } | null;
   return rec && typeof rec.dataUrl === "string" ? rec.dataUrl : null;
